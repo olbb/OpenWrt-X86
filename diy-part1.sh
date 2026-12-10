@@ -22,6 +22,9 @@ echo "--------------------------start diy-part1.sh------------------------------
 # git checkout e068a28546d257892b4e3be49e9290ff62da13a3
 git log -n 5 --oneline
 
+# 注释掉 helloworld 源，防止拉取 SSR Plus+
+sed -i '/helloworld/s/^/#/' feeds.conf.default
+
 sed -i '1i src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main' feeds.conf.default
 sed -i '2i src-git passwall2 https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main' feeds.conf.default
 
