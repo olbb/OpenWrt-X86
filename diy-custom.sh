@@ -11,14 +11,20 @@ sed -i 's/CC=$(TARGET_CC)/CC="$(TARGET_CC)"/g' feeds/packages/net/smartdns/Makef
 git clone https://github.com/sirpdboy/luci-app-ddns-go.git package/ddns-go
 git clone https://github.com/sbwml/luci-app-openlist2 package/openlist2
 
-rm -rf /tmp/dockerman
-# 添加 luci-lib-docker 依赖
-git clone https://github.com/lisaac/luci-lib-docker.git \
-    package/luci-lib-docker
+git clone https://github.com/w9315273/openwrt-traffic-stats.git package/openwrt-traffic-stats
+rm -rf feeds/packages/net/adguardhome package/feeds/packages/adguardhome package/adguardhome
+git clone https://github.com/w9315273/luci-app-adguardhome.git package/luci-app-adguardhome
+git clone https://github.com/w9315273/luci-app-pulse.git package/luci-app-pulse
 
-# 添加 luci-app-dockerman
+rm -rf /tmp/dockerman
+rm -rf feeds/luci/applications/luci-app-dockerman*
+rm -rf package/feeds/luci/luci-app-dockerman*
+rm -rf package/luci-app-dockerman* package/luci-lib-docker
+
+git clone https://github.com/lisaac/luci-lib-docker.git package/luci-lib-docker
 git clone https://github.com/lisaac/luci-app-dockerman.git /tmp/dockerman
 mv /tmp/dockerman/applications/luci-app-dockerman/ feeds/luci/applications/luci-app-dockerman
+rm -rf /tmp/dockerman
 
 
 ls package
