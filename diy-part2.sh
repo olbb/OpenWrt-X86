@@ -23,6 +23,12 @@ rm -rf package/lean/luci-theme-argon
 git clone https://github.com/jerrykuku/luci-theme-argon.git package/lean/luci-theme-argon
 git clone https://github.com/jerrykuku/luci-app-argon-config.git package/lean/luci-app-argon-config
 
+git clone https://github.com/w9315273/openwrt-traffic-stats.git package/openwrt-traffic-stats
+git clone https://github.com/w9315273/luci-app-adguardhome.git package/luci-app-adguardhome
+git clone https://github.com/w9315273/luci-app-pulse.git package/luci-app-pulse
+
+
+
 
 
 #修改默认IP地址
