@@ -12,8 +12,9 @@ git clone https://github.com/sirpdboy/luci-app-ddns-go.git package/ddns-go
 git clone https://github.com/sbwml/luci-app-openlist2 package/openlist2
 
 git clone https://github.com/w9315273/openwrt-traffic-stats.git package/openwrt-traffic-stats
-rm -rf feeds/packages/net/adguardhome package/feeds/packages/adguardhome package/adguardhome
-git clone https://github.com/w9315273/luci-app-adguardhome.git package/luci-app-adguardhome
+# 克隆新版 AdGuardHome LuCI 插件
+git clone https://github.com/w9315273/luci-app-adguardhome.git \
+    package/luci-app-adguardhome-tk
 git clone https://github.com/w9315273/luci-app-pulse.git package/luci-app-pulse
 
 rm -rf /tmp/dockerman
