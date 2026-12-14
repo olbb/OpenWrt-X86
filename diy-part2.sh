@@ -21,8 +21,9 @@
 
 rm -rf package/lean/luci-theme-argon
 git clone https://github.com/jerrykuku/luci-theme-argon.git package/lean/luci-theme-argon
-git clone https://github.com/jerrykuku/luci-app-argon-config.git package/lean/luci-app-argon-config
-
+# 设置 LuCI 默认主题为 Argon
+sed -i "s#option mediaurlbase '/luci-static/bootstrap'#option mediaurlbase '/luci-static/argon'#" \
+    feeds/luci/modules/luci-base/root/etc/config/luci
 
 
 #修改默认IP地址
