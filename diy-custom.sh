@@ -8,6 +8,11 @@ git clone https://github.com/pymumu/openwrt-smartdns.git feeds/packages/net/smar
 git clone https://github.com/pymumu/luci-app-smartdns.git feeds/luci/applications/luci-app-smartdns/
 sed -i 's/CC=$(TARGET_CC)/CC="$(TARGET_CC)"/g' feeds/packages/net/smartdns/Makefile
 
+rm -rf package/mosdns
+git clone --depth=1 -b v5 \
+    https://github.com/sbwml/luci-app-mosdns.git \
+    package/mosdns
+
 git clone https://github.com/sirpdboy/luci-app-ddns-go.git package/ddns-go
 git clone https://github.com/sbwml/luci-app-openlist2 package/openlist2
 
