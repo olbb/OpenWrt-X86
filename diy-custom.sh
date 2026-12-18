@@ -17,6 +17,21 @@ git clone https://github.com/sirpdboy/luci-app-ddns-go.git package/ddns-go
 git clone https://github.com/sbwml/luci-app-openlist2 package/openlist2
 
 git clone https://github.com/w9315273/openwrt-traffic-stats.git package/openwrt-traffic-stats
+MAKEFILE="package/openwrt-traffic-stats/openwrt/traffic-stats/Makefile"
+test -f "$MAKEFILE" || { echo "[traffic-stats-patch] ERROR: Makefile not found: $MAKEFILE" >&2; exit 1; }
+
+if grep -q 'python3-urllib' "$MAKEFILE"; then
+  echo "[traffic-stats-patch] SKIP: python3-urllib already present in $MAKEFILE"
+else
+  cp -p "$MAKEFILE" "$MAKEFILE.orig"
+  sed -i '/^  DEPENDS:=/s/+python3-uuid/+python3-urllib +python3-uuid/' "$MAKEFILE"
+  echo "[traffic-stats-patch] APPLIED: added +python3-urllib to $MAKEFILE"
+  diff -u "$MAKEFILE.orig" "$MAKEFILE" || true
+  rm -f "$MAKEFILE.orig"
+fi
+
+grep -n 'DEPENDS:=' "$MAKEFILE"
+
 # 克隆新版 AdGuardHome LuCI 插件
 git clone https://github.com/w9315273/luci-app-adguardhome.git \
     package/luci-app-adguardhome-tk
