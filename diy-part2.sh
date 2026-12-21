@@ -41,6 +41,6 @@ cp "$GITHUB_WORKSPACE/hotfix/99-myiface" files/etc/hotplug.d/iface/99-myiface
 chmod +x files/etc/hotplug.d/iface/99-myiface
 
 # Remove unsupported Passwall opkg feeds
-sed -i '/passwall_packages/d; /passwall2/d' package/lean/default-settings/files/zzz-default-settings
+# sed -i '/passwall_packages/d; /passwall2/d' package/lean/default-settings/files/zzz-default-settings
 
 
