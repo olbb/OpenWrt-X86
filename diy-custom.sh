@@ -47,6 +47,9 @@ git clone https://github.com/lisaac/luci-app-dockerman.git /tmp/dockerman
 mv /tmp/dockerman/applications/luci-app-dockerman/ feeds/luci/applications/luci-app-dockerman
 rm -rf /tmp/dockerman
 
+sed -i 's/^PKG_VERSION:=v/PKG_VERSION:=/' \
+  package/luci-lib-docker/collections/luci-lib-docker/Makefile
+
 
 ls package
 
