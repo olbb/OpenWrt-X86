@@ -49,6 +49,8 @@ rm -rf /tmp/dockerman
 
 sed -i 's/^PKG_VERSION:=v/PKG_VERSION:=/' \
   package/luci-lib-docker/collections/luci-lib-docker/Makefile
+sed -i 's/^PKG_VERSION:=v/PKG_VERSION:=/' \
+  feeds/luci/applications/luci-app-dockerman/Makefile
 
 
 ls package
