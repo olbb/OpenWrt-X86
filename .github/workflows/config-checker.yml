@@ -226,13 +226,24 @@ jobs:
           grep 'CONFIG_USE_RUST_TOOLCHAIN' .config
 
 
+
       - name: Compile SmartDNS
         working-directory: openwrt
         shell: bash
         run: |
           set -e
 
+          echo "========== Build OpenWrt Host Tools =========="
+          make tools/install -j1 V=s
+
+          echo "========== Verify libdeflate-gzip =========="
+          if [ ! -x staging_dir/host/bin/libdeflate-gzip ]; then
+            echo "ERROR: libdeflate-gzip was not generated."
+            exit 1
+          fi
+
           echo "========== Compile SmartDNS Server and UI =========="
           make package/feeds/packages/smartdns/compile -j1 V=s
+
   
 
