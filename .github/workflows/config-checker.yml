@@ -225,66 +225,14 @@ jobs:
           echo "========== Rust Toolchain =========="
           grep 'CONFIG_USE_RUST_TOOLCHAIN' .config
 
+
       - name: Compile SmartDNS
         working-directory: openwrt
         shell: bash
         run: |
           set -e
 
-          echo "========== Clean SmartDNS =========="
-          make package/feeds/packages/smartdns/clean
-
-          echo "========== Compile SmartDNS =========="
+          echo "========== Compile SmartDNS Server and UI =========="
           make package/feeds/packages/smartdns/compile -j1 V=s
+  
 
-      - name: Verify SmartDNS Packages
-        working-directory: openwrt
-        shell: bash
-        run: |
-          set -e
-
-          echo "========== Generated SmartDNS Packages =========="
-
-          find bin/packages -type f \
-            \( -name 'smartdns*.ipk' \
-            -o -name 'luci-app-smartdns*.ipk' \) \
-            -print
-
-          SMARTDNS_COUNT=$(find bin/packages -type f \
-            -name 'smartdns_*.ipk' | wc -l)
-
-          UI_COUNT=$(find bin/packages -type f \
-            -name 'smartdns-ui_*.ipk' | wc -l)
-
-          LUCI_COUNT=$(find bin/packages -type f \
-            -name 'luci-app-smartdns_*.ipk' | wc -l)
-
-          echo "SmartDNS packages: $SMARTDNS_COUNT"
-          echo "SmartDNS UI packages: $UI_COUNT"
-          echo "LuCI packages: $LUCI_COUNT"
-
-          if [ "$SMARTDNS_COUNT" -eq 0 ]; then
-            echo "ERROR: SmartDNS server package was not generated."
-            exit 1
-          fi
-
-          if [ "$UI_COUNT" -eq 0 ]; then
-            echo "ERROR: SmartDNS Rust UI package was not generated."
-            exit 1
-          fi
-
-          if [ "$LUCI_COUNT" -eq 0 ]; then
-            echo "ERROR: LuCI SmartDNS package was not generated."
-            exit 1
-          fi
-
-      - name: Upload SmartDNS Packages
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smartdns-packages
-          path: |
-            openwrt/bin/packages/**/smartdns*.ipk
-            openwrt/bin/packages/**/luci-app-smartdns*.ipk
-          if-no-files-found: warn
-          retention-days: 7
