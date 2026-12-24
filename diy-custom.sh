@@ -76,3 +76,4 @@ if [ -d "package/boot/grub2" ]; then
     # cat package/boot/grub2/Makefile
 fi
 
+./scripts/feeds update -i
