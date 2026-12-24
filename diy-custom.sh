@@ -7,17 +7,9 @@ echo "--------------------------------------start clone-------------------------
 pwd
 git clone https://github.com/pymumu/openwrt-smartdns.git feeds/packages/net/smartdns/
 git clone https://github.com/pymumu/luci-app-smartdns.git feeds/luci/applications/luci-app-smartdns/
-SMARTDNS_MAKEFILE="feeds/packages/net/smartdns/Makefile"
 
-if [ -f "$SMARTDNS_MAKEFILE" ]; then
-    sed -i \
-        's/$(RUST_ARCH_DEPENDS)/$(RUST_PKG_DEPENDS)/g' \
-        "$SMARTDNS_MAKEFILE"
 
-    sed -i \
-        's/CC=$(TARGET_CC)/CC="$(TARGET_CC)"/g' \
-        "$SMARTDNS_MAKEFILE"
-fi
+
 echo "========== SmartDNS Makefile =========="
 sed -n '1,240p' feeds/packages/net/smartdns/Makefile
 
