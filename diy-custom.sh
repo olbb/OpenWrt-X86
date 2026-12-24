@@ -18,6 +18,19 @@ if [ -f "$SMARTDNS_MAKEFILE" ]; then
         's/CC=$(TARGET_CC)/CC="$(TARGET_CC)"/g' \
         "$SMARTDNS_MAKEFILE"
 fi
+echo "========== SmartDNS Makefile =========="
+sed -n '1,240p' feeds/packages/net/smartdns/Makefile
+
+echo "========== SmartDNS feed dump error =========="
+if [ -f logs/feeds/packages/net/smartdns/dump.txt ]; then
+    cat logs/feeds/packages/net/smartdns/dump.txt
+else
+    echo "dump.txt not found"
+fi
+
+echo "========== SmartDNS dependencies =========="
+grep -nE 'rust|PKG_BUILD_DEPENDS|DEPENDS|include' \
+    feeds/packages/net/smartdns/Makefile || true
 
 rm -rf package/mosdns
 git clone --depth=1 -b v5 \
