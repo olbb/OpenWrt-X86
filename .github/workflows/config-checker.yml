@@ -115,11 +115,17 @@ jobs:
 
           echo "========== Disable SmartDNS UI =========="
 
-          # 只测试 SmartDNS 服务端，不编译 Rust UI
-          ./scripts/config -d CONFIG_PACKAGE_smartdns-ui
+          # 禁用 SmartDNS UI
+          sed -i \
+            '/^CONFIG_PACKAGE_smartdns-ui=y$/d' \
+            .config
 
-          # 确保选中 SmartDNS 服务端
-          ./scripts/config -e CONFIG_PACKAGE_smartdns
+          # 确保 SmartDNS 服务端启用
+          if grep -q '^CONFIG_PACKAGE_smartdns=y' .config; then
+            echo "SmartDNS server already enabled"
+          else
+            echo 'CONFIG_PACKAGE_smartdns=y' >> .config
+          fi
 
           echo "========== Run make defconfig =========="
 
@@ -127,7 +133,7 @@ jobs:
 
           echo "========== Final SmartDNS Configuration =========="
 
-          grep -E 'CONFIG_PACKAGE_smartdns(=|[-_])' .config || true
+          grep -E '^CONFIG_PACKAGE_smartdns(=|[-_])' .config || true
 
           if grep -q '^CONFIG_PACKAGE_smartdns-ui=y' .config; then
             echo "::error::SmartDNS UI is still enabled!"
