@@ -1,12 +1,23 @@
 #./scripts/feeds uninstall ddns-go  smartdns luci-app-ddns-go luci-app-smartdns
 rm -rf feeds/luci/applications/luci-app-ddns-go feeds/luci/applications/luci-app-passwall feeds/luci/applications/luci-app-smartdns 
 rm -rf feeds/packages/net/alist feeds/packages/net/ddns-go feeds/packages/net/smartdns
+rm -rf feeds/passwall_packages/smartdns
 
 echo "--------------------------------------start clone---------------------------------"
 pwd
 git clone https://github.com/pymumu/openwrt-smartdns.git feeds/packages/net/smartdns/
 git clone https://github.com/pymumu/luci-app-smartdns.git feeds/luci/applications/luci-app-smartdns/
-sed -i 's/CC=$(TARGET_CC)/CC="$(TARGET_CC)"/g' feeds/packages/net/smartdns/Makefile
+SMARTDNS_MAKEFILE="feeds/packages/net/smartdns/Makefile"
+
+if [ -f "$SMARTDNS_MAKEFILE" ]; then
+    sed -i \
+        's/$(RUST_ARCH_DEPENDS)/$(RUST_PKG_DEPENDS)/g' \
+        "$SMARTDNS_MAKEFILE"
+
+    sed -i \
+        's/CC=$(TARGET_CC)/CC="$(TARGET_CC)"/g' \
+        "$SMARTDNS_MAKEFILE"
+fi
 
 rm -rf package/mosdns
 git clone --depth=1 -b v5 \
