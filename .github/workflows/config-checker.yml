@@ -1,5 +1,5 @@
 
-name: OpenWrt SmartDNS Build Check
+name: OpenWrt SmartDNS Full Build Check
 
 on:
   workflow_dispatch:
@@ -23,11 +23,20 @@ env:
 jobs:
   smartdns-build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
 
     steps:
+
+      # ==========================================
+      # 1. Checkout configuration repository
+      # ==========================================
+
       - name: Checkout Configuration Repository
         uses: actions/checkout@v4
+
+      # ==========================================
+      # 2. Clone ImmortalWrt
+      # ==========================================
 
       - name: Clone ImmortalWrt
         run: |
@@ -36,12 +45,19 @@ jobs:
             -b "$REPO_BRANCH" \
             openwrt
 
-          echo "===== ImmortalWrt Revision ====="
-          git -C openwrt log -1 --oneline
+          echo "========== ImmortalWrt Revision =========="
+
+          git -C openwrt log -1 --format='%H %s'
+
+      # ==========================================
+      # 3. Load custom feeds
+      # ==========================================
 
       - name: Load Custom Feeds
         working-directory: openwrt
         run: |
+          set -euo pipefail
+
           if [ -f "$GITHUB_WORKSPACE/$FEEDS_CONF" ]; then
             mv "$GITHUB_WORKSPACE/$FEEDS_CONF" feeds.conf.default
           fi
@@ -49,48 +65,99 @@ jobs:
           chmod +x "$GITHUB_WORKSPACE/$DIY_P1_SH"
           "$GITHUB_WORKSPACE/$DIY_P1_SH"
 
-          echo "===== Feeds Configuration ====="
+          echo "========== Feeds Configuration =========="
+
           cat feeds.conf.default
+
+      # ==========================================
+      # 4. Update feeds
+      # ==========================================
 
       - name: Update Feeds
         working-directory: openwrt
         run: |
+          set -euo pipefail
+
           ./scripts/feeds update -a
+
+      # ==========================================
+      # 5. Custom package integration
+      # ==========================================
 
       - name: Custom Package Integration
         working-directory: openwrt
         run: |
+          set -euo pipefail
+
           chmod +x "$GITHUB_WORKSPACE/diy-custom.sh"
           "$GITHUB_WORKSPACE/diy-custom.sh"
+
+          echo "========== SmartDNS Source =========="
+
+          test -f feeds/packages/net/smartdns/Makefile
+
+          echo "========== LuCI SmartDNS Source =========="
+
+          test -f feeds/luci/applications/luci-app-smartdns/Makefile
+
+      # ==========================================
+      # 6. Install feeds
+      # Skip video feed to isolate Qt5 issues
+      # ==========================================
 
       - name: Install Feeds
         working-directory: openwrt
         run: |
           set -euo pipefail
 
-          ./scripts/feeds install -a
+          echo "========== Install Feeds =========="
 
-          # 强制使用 packages feed 提供的 SmartDNS
+          for feed_path in feeds/*; do
+            [ -d "$feed_path" ] || continue
+
+            feed="${feed_path##*/}"
+
+            # 本次只测试 SmartDNS，暂时跳过 video feed
+            if [ "$feed" = "video" ]; then
+              echo "Skipping video feed: Qt5 Kconfig issue"
+              continue
+            fi
+
+            echo "Installing feed: $feed"
+
+            ./scripts/feeds install -a -p "$feed"
+          done
+
+          echo "========== Force Install SmartDNS =========="
+
           ./scripts/feeds install -p packages -f smartdns
 
-          echo "========== SmartDNS Source Check =========="
+          echo "========== Install Rust Host Package =========="
 
-          ls -ld package/feeds/packages/smartdns
+          ./scripts/feeds install -p packages -f rust
 
-          echo "Resolved path:"
+          echo "========== Verify Rust Package =========="
+
+          test -f feeds/packages/lang/rust/Makefile
+          test -e package/feeds/packages/rust/Makefile
+
+          echo "Rust host package is available."
+
+          echo "========== Verify SmartDNS Package =========="
+
+          ls -l package/feeds/packages/smartdns/Makefile
+
+          echo "Resolved SmartDNS path:"
           readlink -f package/feeds/packages/smartdns
 
-          echo "========== SmartDNS Makefile =========="
-
-          grep -nE 'PKG_VERSION|RUST_ARCH_DEPENDS|RUST_PKG_DEPENDS|CC=' \
-            feeds/packages/net/smartdns/Makefile || true
-
-          echo "========== SmartDNS Feed =========="
-
-          git -C feeds/packages log -1 --oneline
+      # ==========================================
+      # 7. Import configuration and files
+      # ==========================================
 
       - name: Import Configuration and Files
         run: |
+          set -euo pipefail
+
           if [ -d "$GITHUB_WORKSPACE/files" ]; then
             mv "$GITHUB_WORKSPACE/files" openwrt/files
           fi
@@ -102,30 +169,43 @@ jobs:
             exit 1
           fi
 
+      # ==========================================
+      # 8. DIY Part 2
+      # ==========================================
+
       - name: Execute DIY Part 2
         working-directory: openwrt
         run: |
+          set -euo pipefail
+
           chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
           "$GITHUB_WORKSPACE/$DIY_P2_SH"
+
+      # ==========================================
+      # 9. Prepare SmartDNS configuration
+      # Enable server AND UI
+      # ==========================================
 
       - name: Prepare SmartDNS Configuration
         working-directory: openwrt
         run: |
           set -euo pipefail
 
-          echo "========== Disable SmartDNS UI =========="
+          echo "========== Enable SmartDNS Server and UI =========="
 
-          # 禁用 SmartDNS UI
+          # 清理旧配置，避免重复定义
           sed -i \
-            '/^CONFIG_PACKAGE_smartdns-ui=y$/d' \
+            -e '/^CONFIG_PACKAGE_smartdns=y$/d' \
+            -e '/^# CONFIG_PACKAGE_smartdns is not set$/d' \
+            -e '/^CONFIG_PACKAGE_smartdns-ui=y$/d' \
+            -e '/^# CONFIG_PACKAGE_smartdns-ui is not set$/d' \
             .config
 
-          # 确保 SmartDNS 服务端启用
-          if grep -q '^CONFIG_PACKAGE_smartdns=y' .config; then
-            echo "SmartDNS server already enabled"
-          else
-            echo 'CONFIG_PACKAGE_smartdns=y' >> .config
-          fi
+          # 同时启用服务端和 Rust UI
+          cat >> .config <<'EOF'
+          CONFIG_PACKAGE_smartdns=y
+          CONFIG_PACKAGE_smartdns-ui=y
+          EOF
 
           echo "========== Run make defconfig =========="
 
@@ -133,44 +213,99 @@ jobs:
 
           echo "========== Final SmartDNS Configuration =========="
 
-          grep -E '^CONFIG_PACKAGE_smartdns(=|[-_])' .config || true
+          grep -E '^CONFIG_PACKAGE_smartdns(=|-ui=)' .config || true
 
-          if grep -q '^CONFIG_PACKAGE_smartdns-ui=y' .config; then
-            echo "::error::SmartDNS UI is still enabled!"
-            exit 1
-          fi
-
-          if ! grep -q '^CONFIG_PACKAGE_smartdns=y' .config; then
+          if ! grep -q '^CONFIG_PACKAGE_smartdns=y$' .config; then
             echo "::error::SmartDNS server is not enabled!"
             exit 1
           fi
 
-      - name: Build SmartDNS Server Only
+          if ! grep -q '^CONFIG_PACKAGE_smartdns-ui=y$' .config; then
+            echo "::error::SmartDNS UI is not enabled!"
+            exit 1
+          fi
+
+          echo "SmartDNS server: ENABLED"
+          echo "SmartDNS UI: ENABLED"
+
+      # ==========================================
+      # 10. Check SmartDNS Makefile
+      # ==========================================
+
+      - name: Check SmartDNS Makefile
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
+
+          SMARTDNS_MAKEFILE="feeds/packages/net/smartdns/Makefile"
+
+          echo "========== SmartDNS Makefile =========="
+
+          cat "$SMARTDNS_MAKEFILE"
+
+          echo "========== Rust Dependencies =========="
+
+          grep -nE \
+            'PKG_BUILD_DEPENDS|RUST_ARCH_DEPENDS|RUST_PKG_DEPENDS|rust-package.mk|CC=' \
+            "$SMARTDNS_MAKEFILE" || true
+
+          echo "========== Rust Package Definition =========="
+
+          grep -nE \
+            'PKG_NAME|PKG_HOST_ONLY|include.*host-build.mk' \
+            feeds/packages/lang/rust/Makefile
+
+      # ==========================================
+      # 11. Build Rust host toolchain
+      # ==========================================
+
+      - name: Build Rust Host Toolchain
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
+
+          echo "========== Build Rust Host =========="
+
+          make package/feeds/packages/rust/host/compile \
+            -j1 V=s
+
+          echo "========== Verify Rust Compiler =========="
+
+          test -x staging_dir/host/bin/rustc
+          test -x staging_dir/host/bin/cargo
+
+          staging_dir/host/bin/rustc --version
+          staging_dir/host/bin/cargo --version
+
+      # ==========================================
+      # 12. Build SmartDNS server + UI + WebUI
+      # ==========================================
+
+      - name: Build SmartDNS Full Package
         working-directory: openwrt
         run: |
           set -euo pipefail
 
           echo "========== SmartDNS Build Environment =========="
 
-          echo "ImmortalWrt:"
           git log -1 --format='%H %s'
-
-          echo "SmartDNS:"
-          grep -E '^(PKG_NAME|PKG_VERSION|PKG_RELEASE|PKG_SOURCE_VERSION)' \
-            feeds/packages/net/smartdns/Makefile
 
           echo "========== Clean SmartDNS =========="
 
           make package/feeds/packages/smartdns/clean
 
-          echo "========== Compile SmartDNS Server =========="
+          echo "========== Compile SmartDNS Server and UI =========="
 
-          # 单线程详细编译，便于定位真实错误
-          make package/feeds/packages/smartdns/compile -j1 V=s
+          make package/feeds/packages/smartdns/compile \
+            -j1 V=s
 
           echo "========== SmartDNS Build Completed =========="
 
-      - name: Check SmartDNS IPK
+      # ==========================================
+      # 13. Verify generated packages
+      # ==========================================
+
+      - name: Verify SmartDNS IPK
         working-directory: openwrt
         run: |
           set -euo pipefail
@@ -181,24 +316,47 @@ jobs:
             -iname '*smartdns*.ipk' \
             -print
 
+          echo "========== Verify Server IPK =========="
+
           if ! find bin/packages -type f \
             -iname 'smartdns_*.ipk' | grep -q .; then
-            echo "::error::SmartDNS server IPK was not generated!"
+            echo "::error::SmartDNS server IPK missing!"
             exit 1
           fi
 
-          echo "========== Build Successful =========="
+          echo "========== Verify UI IPK =========="
+
+          if ! find bin/packages -type f \
+            -iname 'smartdns-ui_*.ipk' | grep -q .; then
+            echo "::error::SmartDNS UI IPK missing!"
+            exit 1
+          fi
+
+          echo "========== Both SmartDNS Packages Generated =========="
+
+      # ==========================================
+      # 14. Upload IPK artifacts
+      # ==========================================
 
       - name: Upload SmartDNS IPK
         uses: actions/upload-artifact@v4
         with:
-          name: smartdns-ipk
-          path: openwrt/bin/packages/**/*.ipk
+          name: smartdns-full-ipk
+          path: |
+            openwrt/bin/packages/**/*.ipk
           if-no-files-found: error
           retention-days: 7
+
+      # ==========================================
+      # 15. Build summary
+      # ==========================================
 
       - name: Build Summary
         if: always()
         run: |
-          echo "========== SmartDNS Build Job Finished =========="
-          echo "Check the previous steps for compilation results."
+          echo "======================================"
+          echo "SmartDNS Full Build Workflow Finished"
+          echo "======================================"
+          echo "Target: SmartDNS Server + Rust UI + WebUI"
+          echo "ImmortalWrt: master"
+          echo "======================================"
