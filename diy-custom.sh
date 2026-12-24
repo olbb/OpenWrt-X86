@@ -5,13 +5,49 @@ rm -rf feeds/passwall_packages/smartdns
 
 echo "--------------------------------------start clone---------------------------------"
 pwd
-git clone https://github.com/pymumu/openwrt-smartdns.git feeds/packages/net/smartdns/
-git clone https://github.com/pymumu/luci-app-smartdns.git feeds/luci/applications/luci-app-smartdns/
 
+# Clone SmartDNS
+git clone https://github.com/pymumu/openwrt-smartdns.git \
+    feeds/packages/net/smartdns/
 
+# Clone LuCI SmartDNS
+git clone https://github.com/pymumu/luci-app-smartdns.git \
+    feeds/luci/applications/luci-app-smartdns/
 
+# 适配 ImmortalWrt master 的 Rust 构建体系
+SMARTDNS_MAKEFILE="feeds/packages/net/smartdns/Makefile"
+
+echo "========== Patch SmartDNS Makefile =========="
+
+# 删除已经废弃的 rust/host 构建依赖
+sed -i \
+    '/^PKG_BUILD_DEPENDS:=PACKAGE_smartdns-ui:rust\/host$/d' \
+    "$SMARTDNS_MAKEFILE"
+
+# 使用 ImmortalWrt 核心提供的 Rust 构建宏
+sed -i \
+    's|include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk|include $(INCLUDE_DIR)/rust-package.mk|' \
+    "$SMARTDNS_MAKEFILE"
+
+# 检查修改结果
 echo "========== SmartDNS Makefile =========="
-sed -n '1,240p' feeds/packages/net/smartdns/Makefile
+sed -n '1,240p' "$SMARTDNS_MAKEFILE"
+
+echo "========== SmartDNS Rust dependencies =========="
+grep -nE 'rust|PKG_BUILD_DEPENDS|DEPENDS|include' \
+    "$SMARTDNS_MAKEFILE" || true
+
+# 确认 Rust 构建宏存在
+if [ ! -f include/rust-package.mk ]; then
+    echo "ERROR: include/rust-package.mk not found"
+    exit 1
+fi
+
+# 确认旧依赖已经删除
+if grep -q 'rust/host' "$SMARTDNS_MAKEFILE"; then
+    echo "ERROR: obsolete rust/host dependency still exists"
+    exit 1
+fi
 
 echo "========== SmartDNS feed dump error =========="
 if [ -f logs/feeds/packages/net/smartdns/dump.txt ]; then
@@ -20,9 +56,6 @@ else
     echo "dump.txt not found"
 fi
 
-echo "========== SmartDNS dependencies =========="
-grep -nE 'rust|PKG_BUILD_DEPENDS|DEPENDS|include' \
-    feeds/packages/net/smartdns/Makefile || true
 
 rm -rf package/mosdns
 git clone --depth=1 -b v5 \
