@@ -66,6 +66,18 @@ jobs:
         run: |
           ./scripts/feeds install -a
 
+          # 强制将 SmartDNS 安装为 packages feed 提供的版本
+          ./scripts/feeds install -p packages -f smartdns
+  
+          echo '-------------------------------SmartDNS source check----------------------------------'
+          ls -ld package/feeds/packages/smartdns || true
+          readlink -f package/feeds/packages/smartdns || true
+          ls -ld package/feeds/passwall_packages/smartdns || true
+          readlink -f package/feeds/passwall_packages/smartdns || true
+          echo '-------------------------------package/feeds----------------------------------'
+          tree -L 3 package/feeds
+          echo '--------------------------------------------------------------------------------'
+
       - name: Import Configuration and Files
         run: |
           if [ -d "$GITHUB_WORKSPACE/files" ]; then
