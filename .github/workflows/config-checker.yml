@@ -1,4 +1,5 @@
-name: OpenWrt Configuration Check
+
+name: OpenWrt SmartDNS Build Check
 
 on:
   workflow_dispatch:
@@ -20,8 +21,9 @@ env:
   DIY_P2_SH: diy-part2.sh
 
 jobs:
-  config-check:
+  smartdns-build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
 
     steps:
       - name: Checkout Configuration Repository
@@ -64,19 +66,28 @@ jobs:
       - name: Install Feeds
         working-directory: openwrt
         run: |
+          set -euo pipefail
+
           ./scripts/feeds install -a
 
-          # 强制将 SmartDNS 安装为 packages feed 提供的版本
+          # 强制使用 packages feed 提供的 SmartDNS
           ./scripts/feeds install -p packages -f smartdns
-  
-          echo '-------------------------------SmartDNS source check----------------------------------'
-          ls -ld package/feeds/packages/smartdns || true
-          readlink -f package/feeds/packages/smartdns || true
-          ls -ld package/feeds/passwall_packages/smartdns || true
-          readlink -f package/feeds/passwall_packages/smartdns || true
-          echo '-------------------------------package/feeds----------------------------------'
-          tree -L 3 package/feeds
-          echo '--------------------------------------------------------------------------------'
+
+          echo "========== SmartDNS Source Check =========="
+
+          ls -ld package/feeds/packages/smartdns
+
+          echo "Resolved path:"
+          readlink -f package/feeds/packages/smartdns
+
+          echo "========== SmartDNS Makefile =========="
+
+          grep -nE 'PKG_VERSION|RUST_ARCH_DEPENDS|RUST_PKG_DEPENDS|CC=' \
+            feeds/packages/net/smartdns/Makefile || true
+
+          echo "========== SmartDNS Feed =========="
+
+          git -C feeds/packages log -1 --oneline
 
       - name: Import Configuration and Files
         run: |
@@ -97,51 +108,91 @@ jobs:
           chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
           "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
-      - name: Run make defconfig
+      - name: Prepare SmartDNS Configuration
         working-directory: openwrt
         run: |
           set -euo pipefail
 
-          echo "::group::Source Information"
-          echo "===== ImmortalWrt ====="
-          git log -1 --format='%H%n%ad%n%s' --date=iso-strict
+          echo "========== Disable SmartDNS UI =========="
 
-          echo "===== Feeds Revisions ====="
-          for feed in base packages luci routing telephony; do
-            if [ -d "feeds/$feed/.git" ]; then
-              echo "[$feed]"
-              git -C "feeds/$feed" log -1 --format='%H %s'
-            fi
-          done
-          echo "::endgroup::"
+          # 只测试 SmartDNS 服务端，不编译 Rust UI
+          ./scripts/config -d CONFIG_PACKAGE_smartdns-ui
 
-          echo "::group::Original Configuration"
-          cp .config /tmp/config.input
-          cat /tmp/config.input
-          echo "::endgroup::"
+          # 确保选中 SmartDNS 服务端
+          ./scripts/config -e CONFIG_PACKAGE_smartdns
 
-          echo "::group::make defconfig"
+          echo "========== Run make defconfig =========="
+
           make defconfig
-          echo "::endgroup::"
 
-          echo "::group::Configuration Differences"
-          diff -u /tmp/config.input .config || true
-          echo "::endgroup::"
+          echo "========== Final SmartDNS Configuration =========="
 
-          echo "::group::Final LuCI Package Selection"
-          grep -E '^(CONFIG_PACKAGE_luci|# CONFIG_PACKAGE_luci)' .config || true
-          echo "::endgroup::"
+          grep -E 'CONFIG_PACKAGE_smartdns(=|[-_])' .config || true
 
-          echo "::group::Final System Package Selection"
-          grep -E '^(CONFIG_PACKAGE_(base-files|dropbear|uhttpd|netifd|rpcd|firewall4|dnsmasq|fstools|uci)|# CONFIG_PACKAGE_(base-files|dropbear|uhttpd|netifd|rpcd|firewall4|dnsmasq|fstools|uci))' .config || true
-          echo "::endgroup::"
+          if grep -q '^CONFIG_PACKAGE_smartdns-ui=y' .config; then
+            echo "::error::SmartDNS UI is still enabled!"
+            exit 1
+          fi
 
-          echo "::group::Default Settings and LuCI Modules"
-          grep -E '^(CONFIG_PACKAGE_(default-settings|luci-mod-system|luci-mod-network|luci-mod-status|luci-mod-admin-full)|# CONFIG_PACKAGE_(default-settings|luci-mod-system|luci-mod-network|luci-mod-status|luci-mod-admin-full))' .config || true
-          echo "::endgroup::"
+          if ! grep -q '^CONFIG_PACKAGE_smartdns=y' .config; then
+            echo "::error::SmartDNS server is not enabled!"
+            exit 1
+          fi
 
-          echo "::group::Custom Package Selection"
-          grep -E '^(CONFIG_PACKAGE_(luci-app-|luci-i18n-|openwrt-traffic-stats|smartdns|ddns-go|openlist2|dockerd|docker))' .config || true
-          echo "::endgroup::"
+      - name: Build SmartDNS Server Only
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
 
-          echo "::notice::Configuration validation completed. Firmware compilation skipped."
+          echo "========== SmartDNS Build Environment =========="
+
+          echo "ImmortalWrt:"
+          git log -1 --format='%H %s'
+
+          echo "SmartDNS:"
+          grep -E '^(PKG_NAME|PKG_VERSION|PKG_RELEASE|PKG_SOURCE_VERSION)' \
+            feeds/packages/net/smartdns/Makefile
+
+          echo "========== Clean SmartDNS =========="
+
+          make package/feeds/packages/smartdns/clean
+
+          echo "========== Compile SmartDNS Server =========="
+
+          # 单线程详细编译，便于定位真实错误
+          make package/feeds/packages/smartdns/compile -j1 V=s
+
+          echo "========== SmartDNS Build Completed =========="
+
+      - name: Check SmartDNS IPK
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
+
+          echo "========== Generated SmartDNS Packages =========="
+
+          find bin/packages -type f \
+            -iname '*smartdns*.ipk' \
+            -print
+
+          if ! find bin/packages -type f \
+            -iname 'smartdns_*.ipk' | grep -q .; then
+            echo "::error::SmartDNS server IPK was not generated!"
+            exit 1
+          fi
+
+          echo "========== Build Successful =========="
+
+      - name: Upload SmartDNS IPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartdns-ipk
+          path: openwrt/bin/packages/**/*.ipk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build Summary
+        if: always()
+        run: |
+          echo "========== SmartDNS Build Job Finished =========="
+          echo "Check the previous steps for compilation results."
