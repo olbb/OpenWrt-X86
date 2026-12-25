@@ -125,6 +125,20 @@ jobs:
           echo "===== AdGuardHome Configuration After DIY Part 2 ====="
           grep -nEi 'adguard|adguardhome' .config || true
 
+          echo "===== Check package config symbols ====="
+          grep -nE 'PACKAGE_luci-app-adguardhome-tk|PACKAGE_luci-i18n-adguardhome-tk-zh-cn' \
+              tmp/.config-package.in package/feeds/luci/luci-base/Makefile \
+              package/feeds/packages/tar/Makefile 2>/dev/null || true
+          
+          echo "===== Check package metadata ====="
+          grep -nE 'CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn)' \
+              .config
+          
+          echo "===== Check luci-base host package definition ====="
+          grep -nE 'BuildPackageHost|Build/Host|HOST_BUILD' \
+              feeds/luci/modules/luci-base/Makefile \
+              feeds/luci/luci.mk 2>/dev/null || true
+
       # ================= Make Defconfig =================
 
       - name: Run make defconfig
