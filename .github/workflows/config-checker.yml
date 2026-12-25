@@ -1,9 +1,16 @@
 
-name: OpenWrt Config Checker
+name: OpenWrt Configuration Check
 
 on:
-  repository_dispatch:
   workflow_dispatch:
+  push:
+    paths:
+      - '.config'
+      - 'feeds.conf.default'
+      - 'diy-part1.sh'
+      - 'diy-part2.sh'
+      - 'diy-custom.sh'
+      - '.github/workflows/config-check.yml'
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
@@ -12,228 +19,224 @@ env:
   CONFIG_FILE: .config
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
-  TZ: Asia/Shanghai
 
 jobs:
-  check:
-    runs-on: ubuntu-22.04
+  config-check:
+    runs-on: ubuntu-24.04
 
     steps:
 
-    # ================= Disk Space =================
+      # ================= Checkout =================
 
-    - name: Before freeing up disk space
-      run: |
-        echo "Before freeing up disk space"
-        echo "=============================================================================="
-        df -hT
-        echo "=============================================================================="
+      - name: Checkout Configuration Repository
+        uses: actions/checkout@v4
 
-    - name: Freeing up disk space
-      uses: easimon/maximize-build-space@master
-      with:
-        root-reserve-mb: 4096
-        overprovision-lvm: true
-        swap-size-mb: 1024
-        remove-dotnet: 'true'
-        remove-android: 'true'
-        remove-haskell: 'true'
-        remove-codeql: 'true'
-        remove-docker-images: 'true'
+      # ================= Clone Source =================
 
-    - name: Free up disk space complete
-      run: |
-        echo "Free up disk space complete"
-        echo "=============================================================================="
-        df -hT
-        echo "=============================================================================="
+      - name: Clone ImmortalWrt
+        run: |
+          git clone --depth=1 \
+            "$REPO_URL" \
+            -b "$REPO_BRANCH" \
+            openwrt
 
-    # ================= Checkout =================
+          echo "===== ImmortalWrt Revision ====="
+          git -C openwrt log -1 --oneline
 
-    - name: Checkout
-      uses: actions/checkout@main
+      # ================= Load Feeds =================
 
-    # ================= Initialization =================
+      - name: Load Custom Feeds
+        working-directory: openwrt
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/$FEEDS_CONF" ]; then
+            cp "$GITHUB_WORKSPACE/$FEEDS_CONF" feeds.conf.default
+          fi
 
-    - name: Initialization environment
-      env:
-        DEBIAN_FRONTEND: noninteractive
-      run: |
-        sudo -E apt-get -qq update
+          chmod +x "$GITHUB_WORKSPACE/$DIY_P1_SH"
+          "$GITHUB_WORKSPACE/$DIY_P1_SH"
 
-        sudo -E apt-get -qq install \
-          ack antlr3 asciidoc autoconf automake autopoint \
-          binutils bison build-essential bzip2 ccache cmake cpio curl \
-          device-tree-compiler fastjar flex gawk gettext gcc-multilib \
-          g++-multilib git gperf haveged help2man intltool \
-          libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev \
-          libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
-          libncurses5-dev libncursesw5-dev libpython3-dev \
-          libreadline-dev libssl-dev libtool lrzsz mkisofs msmtp \
-          ninja-build p7zip p7zip-full patch pkgconf python2.7 \
-          python3 python3-pyelftools python3-setuptools qemu-utils \
-          rsync scons squashfs-tools subversion swig texinfo \
-          uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev tree
+          echo "===== Feeds Configuration ====="
+          cat feeds.conf.default
 
-        curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-        sudo apt-get install -y nodejs
+      # ================= Update Feeds =================
 
-        sudo -E apt-get -qq autoremove --purge
-        sudo -E apt-get -qq clean
+      - name: Update Feeds
+        working-directory: openwrt
+        run: |
+          ./scripts/feeds update -a
 
-        sudo rm -rf \
-          /etc/apt/sources.list.d/* \
-          /usr/local/lib/android \
-          /opt/ghc \
-          /usr/share/dotnet \
-          /usr/local/graalvm \
-          /usr/local/.ghcup \
-          /usr/local/share/powershell \
-          /usr/local/share/chromium \
-          /usr/local/lib/node_modules
+      # ================= Custom Packages =================
 
-        sudo timedatectl set-timezone "$TZ"
-        sudo chown "$USER:$GROUPS" "$GITHUB_WORKSPACE"
+      - name: Custom Package Integration
+        working-directory: openwrt
+        run: |
+          chmod +x "$GITHUB_WORKSPACE/diy-custom.sh"
+          "$GITHUB_WORKSPACE/diy-custom.sh"
 
-        echo "-----------------------------------------------------------------------------"
-        which node
-        which npm
-        node -v
-        npm -v
+          echo "===== AdGuardHome Source After Custom Integration ====="
+          find package feeds -iname '*adguard*' -print 2>/dev/null || true
 
-        sudo chown -R 1001:128 "/home/runner/.npm"
-        npm install semver
-        echo "-----------------------------------------------------------------------------"
+      # ================= Install Feeds =================
 
-    # ================= Clone Source =================
+      - name: Install Feeds
+        working-directory: openwrt
+        run: |
+          ./scripts/feeds install -a
 
-    - name: Clone source code
-      working-directory: ./
-      run: |
-        df -hT "$PWD"
-        git clone "$REPO_URL" -b "$REPO_BRANCH" openwrt
+      # ================= Import Configuration =================
 
-    # ================= Load Feeds =================
+      - name: Import Configuration and Files
+        run: |
+          if [ -d "$GITHUB_WORKSPACE/files" ]; then
+            cp -a "$GITHUB_WORKSPACE/files" openwrt/files
+          fi
 
-    - name: Load custom feeds
-      run: |
-        if [ -e "$FEEDS_CONF" ]; then
-          mv "$FEEDS_CONF" openwrt/feeds.conf.default
-        fi
+          if [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ]; then
+            cp "$GITHUB_WORKSPACE/$CONFIG_FILE" openwrt/.config
+          else
+            echo "::error::Configuration file not found: $CONFIG_FILE"
+            exit 1
+          fi
 
-        chmod +x "$DIY_P1_SH"
+          echo "===== Imported Configuration ====="
+          ls -lh openwrt/.config
 
-        cd openwrt
-        "$GITHUB_WORKSPACE/$DIY_P1_SH"
+      # ================= DIY Part 2 =================
 
-    - name: Update feeds
-      run: |
-        cd openwrt
-        ./scripts/feeds update -a
+      - name: Execute DIY Part 2
+        working-directory: openwrt
+        run: |
+          chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
+          "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
-    # ================= Custom Packages =================
+          echo "===== AdGuardHome Configuration After DIY Part 2 ====="
+          grep -nEi 'adguard|adguardhome' .config || true
 
-    - name: Custom config after update
-      run: |
-        chmod +x diy-custom.sh
+      # ================= Make Defconfig =================
 
-        cd openwrt
-        "$GITHUB_WORKSPACE/diy-custom.sh"
+      - name: Run make defconfig
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
 
-        echo "------------------------------- feeds ----------------------------------"
-        tree -L 3 feeds
-        echo "------------------------------------------------------------------------"
+          echo "::group::Source Information"
 
-    # ================= Install Feeds =================
+          echo "===== ImmortalWrt ====="
+          git log -1 --format='%H%n%ad%n%s' --date=iso-strict
 
-    - name: Install feeds
-      run: |
-        cd openwrt
+          echo "===== Feeds Revisions ====="
+          for feed in base packages luci routing telephony; do
+            if [ -d "feeds/$feed/.git" ]; then
+              echo "[$feed]"
+              git -C "feeds/$feed" log -1 --format='%H %s'
+            fi
+          done
 
-        ./scripts/feeds install -a
+          echo "::endgroup::"
 
-        echo "---------------------------- package/feeds ------------------------------"
-        tree -L 3 package/feeds
-        echo "------------------------------------------------------------------------"
+          echo "::group::Original Configuration"
 
-    # ================= Load Custom Configuration =================
+          cp .config /tmp/config.input
+          cat /tmp/config.input
 
-    - name: Load custom configuration
-      run: |
-        if [ -e files ]; then
-          cp -a files openwrt/
-        fi
+          echo "::endgroup::"
 
-        if [ -e "$CONFIG_FILE" ]; then
-          cp "$CONFIG_FILE" openwrt/.config
-        else
-          echo "ERROR: Custom .config not found!"
-          exit 1
-        fi
+          echo "::group::AdGuardHome Before Defconfig"
 
-        chmod +x "$DIY_P2_SH"
+          grep -nEi 'adguard|adguardhome' .config || true
 
-        cd openwrt
-        "$GITHUB_WORKSPACE/$DIY_P2_SH"
+          echo "::endgroup::"
 
-        echo "========== Configuration loaded =========="
-        ls -lh .config
+          echo "::group::make defconfig"
 
-        echo "========== Custom AdGuardHome settings =========="
-        grep -nEi 'adguard|adguardhome' .config || true
+          make defconfig
 
-    # ================= Make Defconfig =================
+          echo "::endgroup::"
 
-    - name: Make defconfig
-      run: |
-        cd openwrt
+          cp .config /tmp/config.final
 
-        cp .config /tmp/config.before
+          echo "::group::Configuration Differences"
 
-        echo "========== Before make defconfig =========="
-        grep -nEi 'adguard|adguardhome' .config || true
+          diff -u /tmp/config.input /tmp/config.final || true
 
-        make defconfig
+          echo "::endgroup::"
 
-        cp .config /tmp/config.after
+          echo "::group::AdGuardHome After Defconfig"
 
-        echo "========== After make defconfig =========="
-        grep -nEi 'adguard|adguardhome' .config || true
+          grep -nEi 'adguard|adguardhome' .config || true
 
-        echo "========== Configuration differences =========="
-        diff -u /tmp/config.before /tmp/config.after || true
+          echo "::endgroup::"
 
-    # ================= Check AdGuardHome =================
+          echo "::group::Final LuCI Package Selection"
 
-    - name: Check AdGuardHome packages
-      run: |
-        cd openwrt
+          grep -E '^(CONFIG_PACKAGE_luci|# CONFIG_PACKAGE_luci)' .config || true
 
-        echo "========== AdGuardHome configuration =========="
-        grep -nEi 'adguard|adguardhome' .config || true
+          echo "::endgroup::"
 
-        echo "========== AdGuardHome source directories =========="
-        find package feeds -iname '*adguard*' -print 2>/dev/null || true
+          echo "::group::Final System Package Selection"
 
-        echo "========== AdGuardHome Makefiles =========="
-        find package feeds -iname '*adguard*' -name Makefile \
-          -exec sh -c '
-            echo "----- $1 -----"
-            sed -n "1,200p" "$1"
-          ' _ {} \;
+          grep -E '^(CONFIG_PACKAGE_(base-files|dropbear|uhttpd|netifd|rpcd|firewall4|dnsmasq|fstools|uci)|# CONFIG_PACKAGE_(base-files|dropbear|uhttpd|netifd|rpcd|firewall4|dnsmasq|fstools|uci))' .config || true
 
-        echo "========== Check package definitions =========="
-        grep -RniE 'luci-app-adguardhome-tk|luci-i18n-adguardhome-tk|adguardhome' \
-          package feeds 2>/dev/null | head -n 300 || true
+          echo "::endgroup::"
 
-        echo "========== Configuration check complete =========="
+          echo "::group::Default Settings and LuCI Modules"
 
-    # ================= Summary =================
+          grep -E '^(CONFIG_PACKAGE_(default-settings|luci-mod-system|luci-mod-network|luci-mod-status|luci-mod-admin-full)|# CONFIG_PACKAGE_(default-settings|luci-mod-system|luci-mod-network|luci-mod-status|luci-mod-admin-full))' .config || true
 
-    - name: Check result
-      if: always()
-      run: |
-        echo "=============================================="
-        echo "OpenWrt configuration check finished."
-        echo "No firmware compilation was performed."
-        echo "=============================================="
+          echo "::endgroup::"
+
+          echo "::group::Custom Package Selection"
+
+          grep -E '^(CONFIG_PACKAGE_(luci-app-|luci-i18n-|openwrt-traffic-stats|smartdns|ddns-go|openlist2|dockerd|docker))' .config || true
+
+          echo "::endgroup::"
+
+          echo "::group::AdGuardHome Package Selection"
+
+          grep -E '^(CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn)|# CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn))' .config || true
+
+          echo "::endgroup::"
+
+      # ================= Check AdGuardHome Source =================
+
+      - name: Inspect AdGuardHome Package Definitions
+        working-directory: openwrt
+        run: |
+          echo "::group::AdGuardHome Source Directories"
+
+          find package feeds -iname '*adguard*' -print 2>/dev/null || true
+
+          echo "::endgroup::"
+
+          echo "::group::AdGuardHome Makefiles"
+
+          find package feeds -iname '*adguard*' -name Makefile \
+            -exec sh -c '
+              echo "===== $1 ====="
+              sed -n "1,220p" "$1"
+            ' _ {} \;
+
+          echo "::endgroup::"
+
+          echo "::group::AdGuardHome Package References"
+
+          grep -RniE \
+            'luci-app-adguardhome-tk|luci-i18n-adguardhome-tk|adguardhome' \
+            package feeds 2>/dev/null | head -n 300 || true
+
+          echo "::endgroup::"
+
+      # ================= Summary =================
+
+      - name: Configuration Check Summary
+        if: always()
+        run: |
+          echo "=============================================="
+          echo "OpenWrt configuration validation completed."
+          echo "Firmware compilation skipped."
+          echo "=============================================="
+
+          if [ -f openwrt/.config ]; then
+            echo "===== Final AdGuardHome Configuration ====="
+            grep -nEi 'adguard|adguardhome' openwrt/.config || true
+          fi
