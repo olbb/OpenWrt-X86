@@ -234,7 +234,7 @@ jobs:
           set -e
 
           echo "========== Build OpenWrt Host Tools =========="
-          make tools/install -j1 V=s
+          make tools/install -j"$(nproc)"
 
           echo "========== Verify libdeflate-gzip =========="
           if [ ! -x staging_dir/host/bin/libdeflate-gzip ]; then
