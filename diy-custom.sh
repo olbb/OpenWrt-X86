@@ -29,6 +29,14 @@ sed -i \
     's|include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk|include $(INCLUDE_DIR)/rust-package.mk|' \
     "$SMARTDNS_MAKEFILE"
 
+# smartdns-ui 使用动态 Rust 标准库，声明运行时依赖
+sed -i \
+    's|DEPENDS:=+smartdns $(RUST_ARCH_DEPENDS)|DEPENDS:=+smartdns +libstd-rust $(RUST_ARCH_DEPENDS)|' \
+    "$SMARTDNS_MAKEFILE"
+
+echo "========== Verify SmartDNS UI dependencies =========="
+grep -n -A4 'define Package/smartdns-ui$' "$SMARTDNS_MAKEFILE"
+
 # 检查修改结果
 echo "========== SmartDNS Makefile =========="
 sed -n '1,240p' "$SMARTDNS_MAKEFILE"
