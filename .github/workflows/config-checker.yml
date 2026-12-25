@@ -1,19 +1,9 @@
 
-name: OpenWrt Configuration Check
+name: OpenWrt Config Checker
 
 on:
+  repository_dispatch:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/config-check.yml"
-      - ".config"
-      - "feeds.conf.default"
-      - "diy-part1.sh"
-      - "diy-part2.sh"
-      - "diy-custom.sh"
-
-permissions:
-  contents: read
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
@@ -22,228 +12,228 @@ env:
   CONFIG_FILE: .config
   DIY_P1_SH: diy-part1.sh
   DIY_P2_SH: diy-part2.sh
+  TZ: Asia/Shanghai
 
 jobs:
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 240
+  check:
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout Configuration Repository
-        uses: actions/checkout@v4
 
-      - name: Install Build Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential \
-            clang \
-            flex \
-            bison \
-            g++ \
-            gawk \
-            gcc-multilib \
-            g++-multilib \
-            gettext \
-            git \
-            libncurses-dev \
-            libssl-dev \
-            python3-setuptools \
-            rsync \
-            unzip \
-            zlib1g-dev \
-            file \
-            wget \
-            curl \
-            jq \
-            libelf-dev \
-            device-tree-compiler
+    # ================= Disk Space =================
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+    - name: Before freeing up disk space
+      run: |
+        echo "Before freeing up disk space"
+        echo "=============================================================================="
+        df -hT
+        echo "=============================================================================="
 
-      - name: Clone ImmortalWrt
-        run: |
-          git clone --depth=1 \
-            -b "$REPO_BRANCH" \
-            "$REPO_URL" openwrt
+    - name: Freeing up disk space
+      uses: easimon/maximize-build-space@master
+      with:
+        root-reserve-mb: 4096
+        overprovision-lvm: true
+        swap-size-mb: 1024
+        remove-dotnet: 'true'
+        remove-android: 'true'
+        remove-haskell: 'true'
+        remove-codeql: 'true'
+        remove-docker-images: 'true'
 
-      - name: Load Custom Feeds
-        working-directory: openwrt
-        run: |
-          if [ -f "$GITHUB_WORKSPACE/$FEEDS_CONF" ]; then
-            cp "$GITHUB_WORKSPACE/$FEEDS_CONF" feeds.conf.default
-          fi
+    - name: Free up disk space complete
+      run: |
+        echo "Free up disk space complete"
+        echo "=============================================================================="
+        df -hT
+        echo "=============================================================================="
 
-          if [ -f "$GITHUB_WORKSPACE/$DIY_P1_SH" ]; then
-            chmod +x "$GITHUB_WORKSPACE/$DIY_P1_SH"
-            "$GITHUB_WORKSPACE/$DIY_P1_SH"
-          fi
+    # ================= Checkout =================
 
-      - name: Update Feeds
-        working-directory: openwrt
-        run: |
-          ./scripts/feeds update -a
+    - name: Checkout
+      uses: actions/checkout@main
 
-      - name: Custom Package Integration
-        working-directory: openwrt
-        run: |
-          if [ -f "$GITHUB_WORKSPACE/diy-custom.sh" ]; then
-            chmod +x "$GITHUB_WORKSPACE/diy-custom.sh"
-            "$GITHUB_WORKSPACE/diy-custom.sh"
-          fi
+    # ================= Initialization =================
 
-      - name: Install Feeds
-        working-directory: openwrt
-        shell: bash
-        run: |
-          set -e
+    - name: Initialization environment
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        sudo -E apt-get -qq update
 
-          for feed_path in feeds/*; do
-            [ -d "$feed_path" ] || continue
+        sudo -E apt-get -qq install \
+          ack antlr3 asciidoc autoconf automake autopoint \
+          binutils bison build-essential bzip2 ccache cmake cpio curl \
+          device-tree-compiler fastjar flex gawk gettext gcc-multilib \
+          g++-multilib git gperf haveged help2man intltool \
+          libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev \
+          libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
+          libncurses5-dev libncursesw5-dev libpython3-dev \
+          libreadline-dev libssl-dev libtool lrzsz mkisofs msmtp \
+          ninja-build p7zip p7zip-full patch pkgconf python2.7 \
+          python3 python3-pyelftools python3-setuptools qemu-utils \
+          rsync scons squashfs-tools subversion swig texinfo \
+          uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev tree
 
-            feed_name="$(basename "$feed_path")"
+        curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+        sudo apt-get install -y nodejs
 
-            # 不处理 feeds update 生成的临时目录
-            [[ "$feed_name" == *.tmp ]] && continue
+        sudo -E apt-get -qq autoremove --purge
+        sudo -E apt-get -qq clean
 
-            # 跳过存在 Qt5 Kconfig 递归依赖问题的视频 feed
-            [[ "$feed_name" == "video" ]] && continue
+        sudo rm -rf \
+          /etc/apt/sources.list.d/* \
+          /usr/local/lib/android \
+          /opt/ghc \
+          /usr/share/dotnet \
+          /usr/local/graalvm \
+          /usr/local/.ghcup \
+          /usr/local/share/powershell \
+          /usr/local/share/chromium \
+          /usr/local/lib/node_modules
 
-            echo "========== Installing feed: $feed_name =========="
-            ./scripts/feeds install -p "$feed_name" -a
-          done
+        sudo timedatectl set-timezone "$TZ"
+        sudo chown "$USER:$GROUPS" "$GITHUB_WORKSPACE"
 
-      - name: Prepare SmartDNS Makefile
-        working-directory: openwrt
-        shell: bash
-        run: |
-          set -e
+        echo "-----------------------------------------------------------------------------"
+        which node
+        which npm
+        node -v
+        npm -v
 
-          SMARTDNS_MAKEFILE="feeds/packages/net/smartdns/Makefile"
+        sudo chown -R 1001:128 "/home/runner/.npm"
+        npm install semver
+        echo "-----------------------------------------------------------------------------"
 
-          if [ ! -f "$SMARTDNS_MAKEFILE" ]; then
-            echo "ERROR: SmartDNS Makefile not found: $SMARTDNS_MAKEFILE"
-            exit 1
-          fi
+    # ================= Clone Source =================
 
-          echo "========== Original SmartDNS Rust dependency =========="
-          grep -nE 'PKG_BUILD_DEPENDS|rust-package.mk|RUST_ARCH_DEPENDS' \
-            "$SMARTDNS_MAKEFILE" || true
+    - name: Clone source code
+      working-directory: ./
+      run: |
+        df -hT "$PWD"
+        git clone "$REPO_URL" -b "$REPO_BRANCH" openwrt
 
-          # ImmortalWrt 使用自身 Rust toolchain 时，不再依赖旧的 rust/host feed。
-          # 只移除这一条过时声明，不修改 Rust package 宏和编译参数。
-          sed -i \
-            '/^PKG_BUILD_DEPENDS:=PACKAGE_smartdns-ui:rust\/host$/d' \
-            "$SMARTDNS_MAKEFILE"
+    # ================= Load Feeds =================
 
-          echo "========== Updated SmartDNS Rust dependency =========="
-          grep -nE 'PKG_BUILD_DEPENDS|rust-package.mk|RUST_ARCH_DEPENDS' \
-            "$SMARTDNS_MAKEFILE" || true
+    - name: Load custom feeds
+      run: |
+        if [ -e "$FEEDS_CONF" ]; then
+          mv "$FEEDS_CONF" openwrt/feeds.conf.default
+        fi
 
-          if grep -q 'rust/host' "$SMARTDNS_MAKEFILE"; then
-            echo "ERROR: Old rust/host dependency still exists."
-            exit 1
-          fi
+        chmod +x "$DIY_P1_SH"
 
-      - name: Import Configuration and Files
-        working-directory: openwrt
-        run: |
-          if [ -d "$GITHUB_WORKSPACE/files" ]; then
-            cp -rf "$GITHUB_WORKSPACE/files" .
-          fi
+        cd openwrt
+        "$GITHUB_WORKSPACE/$DIY_P1_SH"
 
-          if [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ]; then
-            cp "$GITHUB_WORKSPACE/$CONFIG_FILE" .config
-          else
-            echo "ERROR: Configuration file not found."
-            exit 1
-          fi
+    - name: Update feeds
+      run: |
+        cd openwrt
+        ./scripts/feeds update -a
 
-      - name: Execute DIY Part 2
-        working-directory: openwrt
-        run: |
-          if [ -f "$GITHUB_WORKSPACE/$DIY_P2_SH" ]; then
-            chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
-            "$GITHUB_WORKSPACE/$DIY_P2_SH"
-          fi
+    # ================= Custom Packages =================
 
-      - name: Prepare SmartDNS Configuration
-        working-directory: openwrt
-        shell: bash
-        run: |
-          set -e
+    - name: Custom config after update
+      run: |
+        chmod +x diy-custom.sh
 
-          # 确认当前源码确实支持内置 Rust toolchain 选项。
-          if ! grep -Rqs 'CONFIG_USE_RUST_TOOLCHAIN' \
-            include tools; then
-            echo "ERROR: This ImmortalWrt source does not expose CONFIG_USE_RUST_TOOLCHAIN."
-            exit 1
-          fi
+        cd openwrt
+        "$GITHUB_WORKSPACE/diy-custom.sh"
 
-          # 使用 ImmortalWrt 自身的 Rust toolchain。
-          # 不安装 rust feed，也不单独手动编译 rust/host。
-          sed -i '/^CONFIG_USE_RUST_TOOLCHAIN=/d' .config
-          echo 'CONFIG_USE_RUST_TOOLCHAIN=y' >> .config
+        echo "------------------------------- feeds ----------------------------------"
+        tree -L 3 feeds
+        echo "------------------------------------------------------------------------"
 
-          # 保留完整 SmartDNS：服务端和 Rust UI。
-          sed -i \
-            -e '/^CONFIG_PACKAGE_smartdns=/d' \
-            -e '/^CONFIG_PACKAGE_smartdns-ui=/d' \
-            -e '/^CONFIG_PACKAGE_luci-app-smartdns=/d' \
-            .config
+    # ================= Install Feeds =================
 
-          cat >> .config <<'EOF'
-          CONFIG_PACKAGE_smartdns=y
-          CONFIG_PACKAGE_smartdns-ui=y
-          CONFIG_PACKAGE_luci-app-smartdns=y
-          EOF
+    - name: Install feeds
+      run: |
+        cd openwrt
 
-          make defconfig
+        ./scripts/feeds install -a
 
-          echo "========== Verify SmartDNS Configuration =========="
-          grep -E \
-            'CONFIG_USE_RUST_TOOLCHAIN=|CONFIG_PACKAGE_smartdns=|CONFIG_PACKAGE_smartdns-ui=|CONFIG_PACKAGE_luci-app-smartdns=' \
-            .config
+        echo "---------------------------- package/feeds ------------------------------"
+        tree -L 3 package/feeds
+        echo "------------------------------------------------------------------------"
 
-          grep -q '^CONFIG_USE_RUST_TOOLCHAIN=y$' .config
-          grep -q '^CONFIG_PACKAGE_smartdns=y$' .config
-          grep -q '^CONFIG_PACKAGE_smartdns-ui=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci-app-smartdns=y$' .config
+    # ================= Load Custom Configuration =================
 
-      - name: Show Build Configuration
-        working-directory: openwrt
-        run: |
-          echo "========== Target =========="
-          grep -E '^CONFIG_TARGET_' .config | head -40
+    - name: Load custom configuration
+      run: |
+        if [ -e files ]; then
+          cp -a files openwrt/
+        fi
 
-          echo "========== SmartDNS =========="
-          grep -E 'SMARTDNS|smartdns' .config || true
+        if [ -e "$CONFIG_FILE" ]; then
+          cp "$CONFIG_FILE" openwrt/.config
+        else
+          echo "ERROR: Custom .config not found!"
+          exit 1
+        fi
 
-          echo "========== Rust Toolchain =========="
-          grep 'CONFIG_USE_RUST_TOOLCHAIN' .config
+        chmod +x "$DIY_P2_SH"
 
+        cd openwrt
+        "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
+        echo "========== Configuration loaded =========="
+        ls -lh .config
 
-      - name: Compile SmartDNS
-        working-directory: openwrt
-        shell: bash
-        run: |
-          set -e
+        echo "========== Custom AdGuardHome settings =========="
+        grep -nEi 'adguard|adguardhome' .config || true
 
-          echo "========== Build OpenWrt Host Tools =========="
-          make tools/install -j"$(nproc)"
+    # ================= Make Defconfig =================
 
-          echo "========== Verify libdeflate-gzip =========="
-          if [ ! -x staging_dir/host/bin/libdeflate-gzip ]; then
-            echo "ERROR: libdeflate-gzip was not generated."
-            exit 1
-          fi
+    - name: Make defconfig
+      run: |
+        cd openwrt
 
-          echo "========== Compile SmartDNS Server and UI =========="
-          make package/feeds/packages/smartdns/compile -j1 V=s
+        cp .config /tmp/config.before
 
-  
+        echo "========== Before make defconfig =========="
+        grep -nEi 'adguard|adguardhome' .config || true
 
+        make defconfig
+
+        cp .config /tmp/config.after
+
+        echo "========== After make defconfig =========="
+        grep -nEi 'adguard|adguardhome' .config || true
+
+        echo "========== Configuration differences =========="
+        diff -u /tmp/config.before /tmp/config.after || true
+
+    # ================= Check AdGuardHome =================
+
+    - name: Check AdGuardHome packages
+      run: |
+        cd openwrt
+
+        echo "========== AdGuardHome configuration =========="
+        grep -nEi 'adguard|adguardhome' .config || true
+
+        echo "========== AdGuardHome source directories =========="
+        find package feeds -iname '*adguard*' -print 2>/dev/null || true
+
+        echo "========== AdGuardHome Makefiles =========="
+        find package feeds -iname '*adguard*' -name Makefile \
+          -exec sh -c '
+            echo "----- $1 -----"
+            sed -n "1,200p" "$1"
+          ' _ {} \;
+
+        echo "========== Check package definitions =========="
+        grep -RniE 'luci-app-adguardhome-tk|luci-i18n-adguardhome-tk|adguardhome' \
+          package feeds 2>/dev/null | head -n 300 || true
+
+        echo "========== Configuration check complete =========="
+
+    # ================= Summary =================
+
+    - name: Check result
+      if: always()
+      run: |
+        echo "=============================================="
+        echo "OpenWrt configuration check finished."
+        echo "No firmware compilation was performed."
+        echo "=============================================="
