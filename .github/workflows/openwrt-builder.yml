@@ -140,6 +140,11 @@ jobs:
         restore-keys: |
           immortalwrt-ccache-x86_64-
 
+    - name: Reset Go module cache
+      run: |
+          rm -rf openwrt/dl/go-mod-cache
+          mkdir -p openwrt/dl/go-mod-cache
+      
     # ================= Load feeds =================
 
     - name: Load custom feeds
