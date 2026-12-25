@@ -262,10 +262,7 @@ jobs:
       run: |
         echo "release_tag=$(date +"%Y.%m.%d-%H%M")" >> "$GITHUB_OUTPUT"
         touch release.txt
-
-        if [ "${UPLOAD_GOFILE:-false}" = "true" ]; then
-          echo "status=success" >> "$GITHUB_OUTPUT"
-        fi
+        echo "status=success" >> "$GITHUB_OUTPUT"
 
 
     - name: Upload firmware to release
