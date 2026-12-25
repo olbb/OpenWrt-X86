@@ -82,6 +82,19 @@ jobs:
         working-directory: openwrt
         run: |
           ./scripts/feeds install -a
+          echo "===== Check luci-base ====="
+          find package feeds -type f -path '*/luci-base/Makefile' -print
+          
+          echo "===== Check tar ====="
+          find package feeds -type f -path '*/tar/Makefile' -print
+          
+          echo "===== Check luci-base host build target ====="
+          grep -R -nE 'BuildPackageHost|Build/Host|luci-base/host' \
+              package feeds/luci 2>/dev/null | head -80
+          
+          echo "===== Check installed package links ====="
+          ls -ld package/feeds/luci/luci-base \
+                 package/feeds/packages/tar 2>/dev/null || true
 
       # ================= Import Configuration =================
 
