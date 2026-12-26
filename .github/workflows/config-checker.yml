@@ -155,6 +155,17 @@ jobs:
           grep -nE 'config PACKAGE_(luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls|tar)' \
               tmp/.config-package.in || true
 
+          echo "===== AdGuardHome Kconfig Block ====="
+          sed -n '39585,39705p' tmp/.config-package.in
+          
+          echo "===== Dependency Kconfig Symbols ====="
+          grep -nE '^config PACKAGE_(luci-base|tar|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls)$' \
+              tmp/.config-package.in || true
+          
+          echo "===== luci-base HostBuild Declaration ====="
+          grep -nE 'host-build.mk|HostBuild|Host/Compile|Host/Install' \
+              feeds/luci/modules/luci-base/Makefile
+
       # ================= Make Defconfig =================
 
       - name: Run make defconfig
