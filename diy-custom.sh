@@ -2,13 +2,6 @@
 rm -rf feeds/luci/applications/luci-app-ddns-go feeds/luci/applications/luci-app-passwall feeds/luci/applications/luci-app-smartdns 
 rm -rf feeds/packages/net/alist feeds/packages/net/ddns-go feeds/packages/net/smartdns
 rm -rf feeds/passwall_packages/smartdns
-rm -rf /tmp/dockerman
-rm -rf feeds/luci/applications/luci-app-dockerman*
-rm -rf package/feeds/luci/luci-app-dockerman*
-rm -rf package/luci-app-dockerman* package/luci-lib-docker
-mv /tmp/dockerman/applications/luci-app-dockerman/ feeds/luci/applications/luci-app-dockerman
-rm -rf /tmp/dockerman
-./scripts/feeds update -i
 
 echo "--------------------------------------start clone---------------------------------"
 pwd
@@ -72,7 +65,7 @@ else
 fi
 
 
-
+rm -rf package/mosdns
 git clone --depth=1 -b v5 \
     https://github.com/sbwml/luci-app-mosdns.git \
     package/mosdns
@@ -101,11 +94,15 @@ git clone https://github.com/w9315273/luci-app-adguardhome.git \
     package/luci-app-adguardhome-tk
 git clone https://github.com/w9315273/luci-app-pulse.git package/luci-app-pulse
 
-
+rm -rf /tmp/dockerman
+rm -rf feeds/luci/applications/luci-app-dockerman*
+rm -rf package/feeds/luci/luci-app-dockerman*
+rm -rf package/luci-app-dockerman* package/luci-lib-docker
 
 git clone https://github.com/lisaac/luci-lib-docker.git package/luci-lib-docker
 git clone https://github.com/lisaac/luci-app-dockerman.git /tmp/dockerman
-
+mv /tmp/dockerman/applications/luci-app-dockerman/ feeds/luci/applications/luci-app-dockerman
+rm -rf /tmp/dockerman
 
 sed -i 's/^PKG_VERSION:=v/PKG_VERSION:=/' \
   package/luci-lib-docker/collections/luci-lib-docker/Makefile
@@ -125,4 +122,4 @@ if [ -d "package/boot/grub2" ]; then
     # cat package/boot/grub2/Makefile
 fi
 
-
+#./scripts/feeds update -i
