@@ -139,6 +139,22 @@ jobs:
               feeds/luci/modules/luci-base/Makefile \
               feeds/luci/luci.mk 2>/dev/null || true
 
+
+          echo "===== AdGuardHome Kconfig Definition ====="
+          sed -n '39580,39710p' tmp/.config-package.in
+          
+          echo "===== AdGuardHome Package Dependencies ====="
+          grep -nE 'DEPENDS:=|PKG_BUILD_DEPENDS:=|PROVIDES:=|CONFLICTS:=' \
+              package/luci-app-adguardhome-tk/Makefile
+          
+          echo "===== Check Relevant Config ====="
+          grep -E 'CONFIG_PACKAGE_(luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls|tar|luci-app-adguardhome)' \
+              .config || true
+          
+          echo "===== Check Config Symbols in Kconfig ====="
+          grep -nE 'config PACKAGE_(luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls|tar)' \
+              tmp/.config-package.in || true
+
       # ================= Make Defconfig =================
 
       - name: Run make defconfig
