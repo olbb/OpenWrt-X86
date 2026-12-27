@@ -194,12 +194,14 @@ jobs:
             tmp/.packageinfo
 
           echo "===== luci-base Makefile ====="
-          grep -nE '^(Package/|define Package/|LUCI_TYPE|LUCI_DEPENDS|Build/|HostBuild|$(eval)' \
+          grep -nE '^(Package/|define Package/|LUCI_TYPE|LUCI_DEPENDS|Build/|HostBuild)' \
             feeds/luci/modules/luci-base/Makefile
+          tail -n 15 feeds/luci/modules/luci-base/Makefile
           
           echo "===== tar Makefile ====="
-          grep -nE '^(Package/|define Package/|DEPENDS|Build/|HostBuild|$(eval)' \
+          grep -nE '^(Package/|define Package/|DEPENDS|Build/|HostBuild)' \
             feeds/packages/utils/tar/Makefile
+          tail -n 15 feeds/packages/utils/tar/Makefile
           
           echo "===== Generated Package Metadata ====="
           grep -nE '^Package: (luci-base|tar)( |$)|^Source: (luci-base|tar)( |$)' \
