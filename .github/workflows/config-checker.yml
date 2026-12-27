@@ -193,6 +193,22 @@ jobs:
           grep -nE 'luci-base|luci-base/host' \
             tmp/.packageinfo
 
+          echo "===== luci-base Makefile ====="
+          grep -nE '^(Package/|define Package/|LUCI_TYPE|LUCI_DEPENDS|Build/|HostBuild|$(eval)' \
+            feeds/luci/modules/luci-base/Makefile
+          
+          echo "===== tar Makefile ====="
+          grep -nE '^(Package/|define Package/|DEPENDS|Build/|HostBuild|$(eval)' \
+            feeds/packages/utils/tar/Makefile
+          
+          echo "===== Generated Package Metadata ====="
+          grep -nE '^Package: (luci-base|tar)( |$)|^Source: (luci-base|tar)( |$)' \
+            tmp/.packageinfo
+          
+          echo "===== Generated Kconfig ====="
+          grep -nE 'config PACKAGE_(luci-base|tar)( |$)' \
+            tmp/.config-package.in
+
           echo "::group::Source Information"
 
           echo "===== ImmortalWrt ====="
