@@ -190,26 +190,27 @@ jobs:
           
           echo "===== Check Host Build Registration ====="
           
-          grep -nE 'luci-base|luci-base/host' \
-            tmp/.packageinfo
 
+          grep -nE 'luci-base|luci-base/host' \
+            tmp/.packageinfo || true
+          
           echo "===== luci-base Makefile ====="
           grep -nE '^(Package/|define Package/|LUCI_TYPE|LUCI_DEPENDS|Build/|HostBuild)' \
-            feeds/luci/modules/luci-base/Makefile
+            feeds/luci/modules/luci-base/Makefile || true
           tail -n 15 feeds/luci/modules/luci-base/Makefile
           
           echo "===== tar Makefile ====="
           grep -nE '^(Package/|define Package/|DEPENDS|Build/|HostBuild)' \
-            feeds/packages/utils/tar/Makefile
+            feeds/packages/utils/tar/Makefile || true
           tail -n 15 feeds/packages/utils/tar/Makefile
           
           echo "===== Generated Package Metadata ====="
           grep -nE '^Package: (luci-base|tar)( |$)|^Source: (luci-base|tar)( |$)' \
-            tmp/.packageinfo
+            tmp/.packageinfo || true
           
           echo "===== Generated Kconfig ====="
           grep -nE 'config PACKAGE_(luci-base|tar)( |$)' \
-            tmp/.config-package.in
+            tmp/.config-package.in || true
 
           echo "::group::Source Information"
 
