@@ -212,6 +212,18 @@ jobs:
           grep -nE 'config PACKAGE_(luci-base|tar)( |$)' \
             tmp/.config-package.in || true
 
+          echo "===== Test luci-base Package Metadata ====="
+          make -C package/feeds/luci/luci-base DUMP=1 V=s 2>&1 | tee /tmp/luci-base-dump.log
+          
+          echo "===== Test tar Package Metadata ====="
+          make -C package/feeds/packages/tar DUMP=1 V=s 2>&1 | tee /tmp/tar-dump.log
+          
+          echo "===== luci-base Dump Result ====="
+          grep -nE '^(Package|Source|Build-Depends|Depends):' /tmp/luci-base-dump.log || true
+          
+          echo "===== tar Dump Result ====="
+          grep -nE '^(Package|Source|Build-Depends|Depends):' /tmp/tar-dump.log || true
+
           echo "::group::Source Information"
 
           echo "===== ImmortalWrt ====="
