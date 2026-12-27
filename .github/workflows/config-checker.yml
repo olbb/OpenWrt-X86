@@ -178,6 +178,21 @@ jobs:
         run: |
           set -euo pipefail
 
+          echo "===== Check Package Metadata ====="
+
+          grep -nE '^Package: (luci-base|tar|luci-app-adguardhome-tk)$' \
+            tmp/.packageinfo
+          
+          echo "===== Check Kconfig Symbols ====="
+          
+          grep -nE 'config PACKAGE_(luci-base|tar|luci-app-adguardhome-tk)' \
+            tmp/.config-package.in
+          
+          echo "===== Check Host Build Registration ====="
+          
+          grep -nE 'luci-base|luci-base/host' \
+            tmp/.packageinfo
+
           echo "::group::Source Information"
 
           echo "===== ImmortalWrt ====="
