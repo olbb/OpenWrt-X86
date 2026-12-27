@@ -43,4 +43,13 @@ chmod +x files/etc/hotplug.d/iface/99-myiface
 # Remove unsupported Passwall opkg feeds
 # sed -i '/passwall_packages/d; /passwall2/d' package/lean/default-settings/files/zzz-default-settings
 
+if [ -L package/feeds/luci/luci-app-adguardhome ]; then
+  rm package/feeds/luci/luci-app-adguardhome
+  echo "Removed upstream luci-app-adguardhome"
+else
+  echo "Upstream luci-app-adguardhome symlink not found"
+fi
+
+test ! -e package/feeds/luci/luci-app-adguardhome
+
 
