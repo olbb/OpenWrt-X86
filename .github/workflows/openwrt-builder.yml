@@ -188,6 +188,12 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        echo "===== Verify AdGuardHome after defconfig ====="
+        grep -nEi 'adguardhome-tk' .config || true
+        if ! grep -q '^CONFIG_PACKAGE_luci-app-adguardhome-tk=y$' .config; then
+          echo "::error::CONFIG_PACKAGE_luci-app-adguardhome-tk=y missing after make defconfig"
+          exit 1
+        fi
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;

@@ -10,7 +10,7 @@ on:
       - 'diy-part1.sh'
       - 'diy-part2.sh'
       - 'diy-custom.sh'
-      - '.github/workflows/config-check.yml'
+      - '.github/workflows/config-checker.yml'
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
@@ -146,7 +146,7 @@ jobs:
 
 
           echo "===== AdGuardHome Kconfig Definition ====="
-          sed -n '39580,39710p' tmp/.config-package.in
+          awk '/^config PACKAGE_luci-app-adguardhome-tk$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
           
           echo "===== AdGuardHome Package Dependencies ====="
           grep -nE 'DEPENDS:=|PKG_BUILD_DEPENDS:=|PROVIDES:=|CONFLICTS:=' \
@@ -160,8 +160,8 @@ jobs:
           grep -nE 'config PACKAGE_(luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls|tar)' \
               tmp/.config-package.in || true
 
-          echo "===== AdGuardHome Kconfig Block ====="
-          sed -n '39585,39705p' tmp/.config-package.in
+          echo "===== AdGuardHome i18n Kconfig Block ====="
+          awk '/^config PACKAGE_luci-i18n-adguardhome-tk-zh-cn$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
           
           echo "===== Dependency Kconfig Symbols ====="
           grep -nE '^config PACKAGE_(luci-base|tar|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls)$' \
@@ -287,6 +287,10 @@ jobs:
           echo "::group::AdGuardHome Package Selection"
 
           grep -E '^(CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn)|# CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn))' .config || true
+          if ! grep -q '^CONFIG_PACKAGE_luci-app-adguardhome-tk=y$' .config; then
+            echo "::error::luci-app-adguardhome-tk was dropped after make defconfig"
+            exit 1
+          fi
 
           echo "::endgroup::"
 

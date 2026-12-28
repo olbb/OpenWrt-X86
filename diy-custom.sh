@@ -2,6 +2,7 @@
 rm -rf feeds/luci/applications/luci-app-ddns-go feeds/luci/applications/luci-app-passwall feeds/luci/applications/luci-app-smartdns 
 rm -rf feeds/packages/net/alist feeds/packages/net/ddns-go feeds/packages/net/smartdns
 rm -rf feeds/passwall_packages/smartdns
+rm -rf feeds/luci/applications/luci-app-adguardhome
 rm -rf package/feeds/luci/luci-app-adguardhome
 
 echo "--------------------------------------start clone---------------------------------"
@@ -90,9 +91,12 @@ fi
 
 grep -n 'DEPENDS:=' "$MAKEFILE"
 
-# 克隆新版 AdGuardHome LuCI 插件
-git clone https://github.com/w9315273/luci-app-adguardhome.git \
+# 克隆新版 AdGuardHome LuCI 插件（主包名为 luci-app-adguardhome-tk）
+rm -rf package/luci-app-adguardhome-tk
+git clone --depth=1 https://github.com/w9315273/luci-app-adguardhome.git \
     package/luci-app-adguardhome-tk
+test -f package/luci-app-adguardhome-tk/Makefile || { echo "ERROR: luci-app-adguardhome-tk Makefile not found" >&2; exit 1; }
+grep -nE 'PKG_NAME:=|LUCI_DEPENDS:=|DEPENDS:=|luci\.mk' package/luci-app-adguardhome-tk/Makefile || true
 git clone https://github.com/w9315273/luci-app-pulse.git package/luci-app-pulse
 
 rm -rf /tmp/dockerman
