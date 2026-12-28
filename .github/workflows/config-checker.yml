@@ -146,7 +146,12 @@ jobs:
 
 
           echo "===== AdGuardHome Kconfig Definition ====="
-          awk '/^config PACKAGE_luci-app-adguardhome-tk$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
+          awk '/^[[:space:]]*config PACKAGE_luci-app-adguardhome-tk$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
+          echo "===== AdGuardHome Full Makefile (1-80) ====="
+          sed -n '1,80p' package/luci-app-adguardhome-tk/Makefile || true
+          echo "===== Check tar in .packageinfo and .config-package.in ====="
+          grep -nE '^Package: (tar|luci-base|flock)$' tmp/.packageinfo || true
+          grep -nE '^[[:space:]]*config PACKAGE_(tar|luci-base|flock)$' tmp/.config-package.in || true
           
           echo "===== AdGuardHome Package Dependencies ====="
           grep -nE 'DEPENDS:=|PKG_BUILD_DEPENDS:=|PROVIDES:=|CONFLICTS:=' \
@@ -161,10 +166,10 @@ jobs:
               tmp/.config-package.in || true
 
           echo "===== AdGuardHome i18n Kconfig Block ====="
-          awk '/^config PACKAGE_luci-i18n-adguardhome-tk-zh-cn$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
+          awk '/^[[:space:]]*config PACKAGE_luci-i18n-adguardhome-tk-zh-cn$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
           
           echo "===== Dependency Kconfig Symbols ====="
-          grep -nE '^config PACKAGE_(luci-base|tar|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls)$' \
+          grep -nE '^[[:space:]]*config PACKAGE_(luci-base|tar|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls)$' \
               tmp/.config-package.in || true
           
           echo "===== luci-base HostBuild Declaration ====="
@@ -287,6 +292,8 @@ jobs:
           echo "::group::AdGuardHome Package Selection"
 
           grep -E '^(CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn)|# CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn))' .config || true
+          echo "===== Dependency State After Defconfig ====="
+          grep -nE '^(CONFIG_PACKAGE_(tar|flock|luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|ca-bundle|libustream-)|# CONFIG_PACKAGE_(tar|flock|luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|ca-bundle|libustream-))' .config || true
           if ! grep -q '^CONFIG_PACKAGE_luci-app-adguardhome-tk=y$' .config; then
             echo "::error::luci-app-adguardhome-tk was dropped after make defconfig"
             exit 1

@@ -3,6 +3,7 @@ rm -rf feeds/luci/applications/luci-app-ddns-go feeds/luci/applications/luci-app
 rm -rf feeds/packages/net/alist feeds/packages/net/ddns-go feeds/packages/net/smartdns
 rm -rf feeds/passwall_packages/smartdns
 rm -rf feeds/luci/applications/luci-app-adguardhome
+rm -f feeds/luci.tmp/info/.packageinfo-applications_luci-app-adguardhome
 rm -rf package/feeds/luci/luci-app-adguardhome
 
 echo "--------------------------------------start clone---------------------------------"
