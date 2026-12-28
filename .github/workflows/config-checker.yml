@@ -93,13 +93,17 @@ jobs:
           echo "::endgroup::"
 
           echo "::group::Verify Required Packages"
-          grep -E '^(CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn|xz-utils|tar|flock)|# CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn|xz-utils|tar|flock))' .config || true
+          grep -E '^(CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn|luci-app-store|xz-utils|tar|flock)|# CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn|luci-app-store|xz-utils|tar|flock))' .config || true
           if ! grep -q '^CONFIG_PACKAGE_luci-app-adguardhome-tk=y$' .config; then
             echo "::error::luci-app-adguardhome-tk was dropped after make defconfig"
             exit 1
           fi
           if ! grep -q '^CONFIG_PACKAGE_luci-i18n-adguardhome-tk-zh-cn=y$' .config; then
             echo "::error::luci-i18n-adguardhome-tk-zh-cn was dropped after make defconfig"
+            exit 1
+          fi
+          if ! grep -q '^CONFIG_PACKAGE_luci-app-store=y$' .config; then
+            echo "::error::luci-app-store was dropped after make defconfig"
             exit 1
           fi
           echo "::endgroup::"

@@ -27,6 +27,7 @@ sed -i '/helloworld/s/^/#/' feeds.conf.default
 
 sed -i '1i src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main' feeds.conf.default
 sed -i '2i src-git passwall2 https://github.com/Openwrt-Passwall/openwrt-passwall2.git;main' feeds.conf.default
+echo 'src-git istore https://github.com/linkease/istore;main' >> feeds.conf.default
 sed -i -E '/^[[:space:]]*src-git[[:space:]]+video[[:space:]]/s/^/#/' feeds.conf.default
 
 sed -i -e '/IMAGE\/rootfs\.img\(\.gz\)\? :=/s/ | pad-to \$(ROOTFS_PARTSIZE)//' target/linux/x86/image/Makefile
