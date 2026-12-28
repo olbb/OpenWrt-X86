@@ -98,7 +98,6 @@ rm -rf package/luci-app-adguardhome-tk
 git clone --depth=1 https://github.com/w9315273/luci-app-adguardhome.git \
     package/luci-app-adguardhome-tk
 test -f package/luci-app-adguardhome-tk/Makefile || { echo "ERROR: luci-app-adguardhome-tk Makefile not found" >&2; exit 1; }
-grep -nE 'PKG_NAME:=|LUCI_DEPENDS:=|DEPENDS:=|luci\.mk' package/luci-app-adguardhome-tk/Makefile || true
 git clone https://github.com/w9315273/luci-app-pulse.git package/luci-app-pulse
 
 rm -rf /tmp/dockerman

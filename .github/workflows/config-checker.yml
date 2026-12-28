@@ -1,4 +1,3 @@
-
 name: OpenWrt Configuration Check
 
 on:
@@ -25,25 +24,14 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-
-      # ================= Checkout =================
-
       - name: Checkout Configuration Repository
         uses: actions/checkout@v4
 
-      # ================= Clone Source =================
-
       - name: Clone ImmortalWrt
         run: |
-          git clone --depth=1 \
-            "$REPO_URL" \
-            -b "$REPO_BRANCH" \
-            openwrt
-
+          git clone --depth=1 "$REPO_URL" -b "$REPO_BRANCH" openwrt
           echo "===== ImmortalWrt Revision ====="
           git -C openwrt log -1 --oneline
-
-      # ================= Load Feeds =================
 
       - name: Load Custom Feeds
         working-directory: openwrt
@@ -51,21 +39,14 @@ jobs:
           if [ -f "$GITHUB_WORKSPACE/$FEEDS_CONF" ]; then
             cp "$GITHUB_WORKSPACE/$FEEDS_CONF" feeds.conf.default
           fi
-
           chmod +x "$GITHUB_WORKSPACE/$DIY_P1_SH"
           "$GITHUB_WORKSPACE/$DIY_P1_SH"
-
           echo "===== Feeds Configuration ====="
           cat feeds.conf.default
 
-      # ================= Update Feeds =================
-
       - name: Update Feeds
         working-directory: openwrt
-        run: |
-          ./scripts/feeds update -a
-
-      # ================= Custom Packages =================
+        run: ./scripts/feeds update -a
 
       - name: Custom Package Integration
         working-directory: openwrt
@@ -73,42 +54,15 @@ jobs:
           chmod +x "$GITHUB_WORKSPACE/diy-custom.sh"
           "$GITHUB_WORKSPACE/diy-custom.sh"
 
-          echo "===== AdGuardHome Source After Custom Integration ====="
-          find package feeds -iname '*adguard*' -print 2>/dev/null || true
-
-      # ================= Install Feeds =================
-
       - name: Install Feeds
         working-directory: openwrt
-        run: |
-          ./scripts/feeds install -a
-          echo "===== Verify Required Package Links ====="
-          
-          for p in \
-            package/feeds/luci/luci-base \
-            package/feeds/packages/tar
-          do
-            if [ -f "$p/Makefile" ]; then
-              echo "OK: $p"
-              readlink -f "$p"
-            else
-              echo "MISSING: $p"
-              exit 1
-            fi
-          done
-          
-          echo "===== Verify luci-base HostBuild ====="
-          grep -nE 'host-build.mk|HostBuild|Host/Compile|Host/Install' \
-            package/feeds/luci/luci-base/Makefile
-
-      # ================= Import Configuration =================
+        run: ./scripts/feeds install -a
 
       - name: Import Configuration and Files
         run: |
           if [ -d "$GITHUB_WORKSPACE/files" ]; then
             cp -a "$GITHUB_WORKSPACE/files" openwrt/files
           fi
-
           if [ -f "$GITHUB_WORKSPACE/$CONFIG_FILE" ]; then
             cp "$GITHUB_WORKSPACE/$CONFIG_FILE" openwrt/.config
           else
@@ -116,239 +70,44 @@ jobs:
             exit 1
           fi
 
-          echo "===== Imported Configuration ====="
-          ls -lh openwrt/.config
-
-      # ================= DIY Part 2 =================
-
       - name: Execute DIY Part 2
         working-directory: openwrt
         run: |
           chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
           "$GITHUB_WORKSPACE/$DIY_P2_SH"
 
-          echo "===== AdGuardHome Configuration After DIY Part 2 ====="
-          grep -nEi 'adguard|adguardhome' .config || true
-
-          echo "===== Check package config symbols ====="
-          grep -nE 'PACKAGE_luci-app-adguardhome-tk|PACKAGE_luci-i18n-adguardhome-tk-zh-cn' \
-              tmp/.config-package.in package/feeds/luci/luci-base/Makefile \
-              package/feeds/packages/tar/Makefile 2>/dev/null || true
-          
-          echo "===== Check package metadata ====="
-          grep -nE 'CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn)' \
-              .config
-          
-          echo "===== Check luci-base host package definition ====="
-          grep -nE 'BuildPackageHost|Build/Host|HOST_BUILD' \
-              feeds/luci/modules/luci-base/Makefile \
-              feeds/luci/luci.mk 2>/dev/null || true
-
-
-          echo "===== AdGuardHome Kconfig Definition ====="
-          awk '/^[[:space:]]*config PACKAGE_luci-app-adguardhome-tk$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
-          echo "===== AdGuardHome Full Makefile (1-80) ====="
-          sed -n '1,80p' package/luci-app-adguardhome-tk/Makefile || true
-          echo "===== Check tar in .packageinfo and .config-package.in ====="
-          grep -nE '^Package: (tar|luci-base|flock)$' tmp/.packageinfo || true
-          grep -nE '^[[:space:]]*config PACKAGE_(tar|luci-base|flock)$' tmp/.config-package.in || true
-          
-          echo "===== AdGuardHome Package Dependencies ====="
-          grep -nE 'DEPENDS:=|PKG_BUILD_DEPENDS:=|PROVIDES:=|CONFLICTS:=' \
-              package/luci-app-adguardhome-tk/Makefile
-          
-          echo "===== Check Relevant Config ====="
-          grep -E 'CONFIG_PACKAGE_(luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls|tar|luci-app-adguardhome)' \
-              .config || true
-          
-          echo "===== Check Config Symbols in Kconfig ====="
-          grep -nE 'config PACKAGE_(luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls|tar)' \
-              tmp/.config-package.in || true
-
-          echo "===== AdGuardHome i18n Kconfig Block ====="
-          awk '/^[[:space:]]*config PACKAGE_luci-i18n-adguardhome-tk-zh-cn$/{flag=1} flag{print} flag && /^$/{exit}' tmp/.config-package.in || true
-          
-          echo "===== Dependency Kconfig Symbols ====="
-          grep -nE '^[[:space:]]*config PACKAGE_(luci-base|tar|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|flock|ca-bundle|libustream-mbedtls)$' \
-              tmp/.config-package.in || true
-          
-          echo "===== luci-base HostBuild Declaration ====="
-          grep -nE 'host-build.mk|HostBuild|Host/Compile|Host/Install' \
-              feeds/luci/modules/luci-base/Makefile
-
-      # ================= Make Defconfig =================
-
       - name: Run make defconfig
         working-directory: openwrt
         run: |
           set -euo pipefail
-
-          echo "===== Check Package Metadata ====="
-
-          grep -nE '^Package: (luci-base|tar|luci-app-adguardhome-tk)$' \
-            tmp/.packageinfo
-          
-          echo "===== Check Kconfig Symbols ====="
-          
-          grep -nE 'config PACKAGE_(luci-base|tar|luci-app-adguardhome-tk)' \
-            tmp/.config-package.in
-          
-          echo "===== Check Host Build Registration ====="
-          
-
-          grep -nE 'luci-base|luci-base/host' \
-            tmp/.packageinfo || true
-          
-          echo "===== luci-base Makefile ====="
-          grep -nE '^(Package/|define Package/|LUCI_TYPE|LUCI_DEPENDS|Build/|HostBuild)' \
-            feeds/luci/modules/luci-base/Makefile || true
-          tail -n 15 feeds/luci/modules/luci-base/Makefile
-          
-          echo "===== tar Makefile ====="
-          grep -nE '^(Package/|define Package/|DEPENDS|Build/|HostBuild)' \
-            feeds/packages/utils/tar/Makefile || true
-          tail -n 15 feeds/packages/utils/tar/Makefile
-          
-          echo "===== Generated Package Metadata ====="
-          grep -nE '^Package: (luci-base|tar)( |$)|^Source: (luci-base|tar)( |$)' \
-            tmp/.packageinfo || true
-          
-          echo "===== Generated Kconfig ====="
-          grep -nE 'config PACKAGE_(luci-base|tar)( |$)' \
-            tmp/.config-package.in || true
-
-          echo "::group::Source Information"
-
-          echo "===== ImmortalWrt ====="
-          git log -1 --format='%H%n%ad%n%s' --date=iso-strict
-
-          echo "===== Feeds Revisions ====="
-          for feed in base packages luci routing telephony; do
-            if [ -d "feeds/$feed/.git" ]; then
-              echo "[$feed]"
-              git -C "feeds/$feed" log -1 --format='%H %s'
-            fi
-          done
-
-          echo "::endgroup::"
-
-          echo "::group::Original Configuration"
-
           cp .config /tmp/config.input
-          cat /tmp/config.input
-
-          echo "::endgroup::"
-
-          echo "::group::AdGuardHome Before Defconfig"
-
-          grep -nEi 'adguard|adguardhome' .config || true
-
-          echo "::endgroup::"
-
-          echo "::group::make defconfig"
-
           make defconfig
-
-          echo "::endgroup::"
-
           cp .config /tmp/config.final
 
           echo "::group::Configuration Differences"
-
           diff -u /tmp/config.input /tmp/config.final || true
-
-          echo "::endgroup::"
-
-          echo "::group::AdGuardHome After Defconfig"
-
-          grep -nEi 'adguard|adguardhome' .config || true
-
-          echo "::endgroup::"
-
-          echo "::group::Final LuCI Package Selection"
-
-          grep -E '^(CONFIG_PACKAGE_luci|# CONFIG_PACKAGE_luci)' .config || true
-
-          echo "::endgroup::"
-
-          echo "::group::Final System Package Selection"
-
-          grep -E '^(CONFIG_PACKAGE_(base-files|dropbear|uhttpd|netifd|rpcd|firewall4|dnsmasq|fstools|uci)|# CONFIG_PACKAGE_(base-files|dropbear|uhttpd|netifd|rpcd|firewall4|dnsmasq|fstools|uci))' .config || true
-
-          echo "::endgroup::"
-
-          echo "::group::Default Settings and LuCI Modules"
-
-          grep -E '^(CONFIG_PACKAGE_(default-settings|luci-mod-system|luci-mod-network|luci-mod-status|luci-mod-admin-full)|# CONFIG_PACKAGE_(default-settings|luci-mod-system|luci-mod-network|luci-mod-status|luci-mod-admin-full))' .config || true
-
           echo "::endgroup::"
 
           echo "::group::Custom Package Selection"
-
           grep -E '^(CONFIG_PACKAGE_(luci-app-|luci-i18n-|openwrt-traffic-stats|smartdns|ddns-go|openlist2|dockerd|docker))' .config || true
-
           echo "::endgroup::"
 
-          echo "::group::AdGuardHome Package Selection"
-
-          grep -E '^(CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn)|# CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn))' .config || true
-          echo "===== Dependency State After Defconfig ====="
-          grep -nE '^(CONFIG_PACKAGE_(tar|flock|luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|ca-bundle|libustream-)|# CONFIG_PACKAGE_(tar|flock|luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|ca-bundle|libustream-))' .config || true
+          echo "::group::Verify Required Packages"
+          grep -E '^(CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn|xz-utils|tar|flock)|# CONFIG_PACKAGE_(luci-app-adguardhome-tk|luci-i18n-adguardhome-tk-zh-cn|xz-utils|tar|flock))' .config || true
           if ! grep -q '^CONFIG_PACKAGE_luci-app-adguardhome-tk=y$' .config; then
             echo "::error::luci-app-adguardhome-tk was dropped after make defconfig"
-            echo "===== Post-defconfig Kconfig Context (adguardhome-tk) ====="
-            grep -nB 20 -A 25 'config PACKAGE_luci-app-adguardhome-tk$' tmp/.config-package.in || true
-            echo "===== Post-defconfig .packageinfo (adguardhome-tk) ====="
-            grep -nB 2 -A 15 '^Package: luci-app-adguardhome-tk$' tmp/.packageinfo || true
-            echo "===== Post-defconfig .packageinfo (tar / luci-base / flock) ====="
-            grep -nE '^(Package|Source):.*(tar|luci-base|flock)$' tmp/.packageinfo | head -n 30 || true
-            echo "===== Check Kconfig menu/if around adguardhome-tk ====="
-            awk '/config PACKAGE_luci-app-adguardhome-tk$/{print NR": "$0; exit}' tmp/.config-package.in
             exit 1
           fi
-
+          if ! grep -q '^CONFIG_PACKAGE_luci-i18n-adguardhome-tk-zh-cn=y$' .config; then
+            echo "::error::luci-i18n-adguardhome-tk-zh-cn was dropped after make defconfig"
+            exit 1
+          fi
           echo "::endgroup::"
-
-      # ================= Check AdGuardHome Source =================
-
-      - name: Inspect AdGuardHome Package Definitions
-        working-directory: openwrt
-        run: |
-          echo "::group::AdGuardHome Source Directories"
-
-          find package feeds -iname '*adguard*' -print 2>/dev/null || true
-
-          echo "::endgroup::"
-
-          echo "::group::AdGuardHome Makefiles"
-
-          find package feeds -iname '*adguard*' -name Makefile \
-            -exec sh -c '
-              echo "===== $1 ====="
-              sed -n "1,220p" "$1"
-            ' _ {} \;
-
-          echo "::endgroup::"
-
-          echo "::group::AdGuardHome Package References"
-
-          grep -RniE \
-            'luci-app-adguardhome-tk|luci-i18n-adguardhome-tk|adguardhome' \
-            package feeds 2>/dev/null | head -n 300 || true
-
-          echo "::endgroup::"
-
-      # ================= Summary =================
 
       - name: Configuration Check Summary
         if: always()
         run: |
-          echo "=============================================="
-          echo "OpenWrt configuration validation completed."
-          echo "Firmware compilation skipped."
-          echo "=============================================="
-
+          echo "OpenWrt configuration validation completed. Firmware compilation skipped."
           if [ -f openwrt/.config ]; then
-            echo "===== Final AdGuardHome Configuration ====="
-            grep -nEi 'adguard|adguardhome' openwrt/.config || true
+            grep -nEi 'adguardhome-tk' openwrt/.config || true
           fi
