@@ -296,6 +296,14 @@ jobs:
           grep -nE '^(CONFIG_PACKAGE_(tar|flock|luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|ca-bundle|libustream-)|# CONFIG_PACKAGE_(tar|flock|luci-base|rpcd-mod-ucode|ucode-mod-uloop|uclient-fetch|jsonfilter|ca-bundle|libustream-))' .config || true
           if ! grep -q '^CONFIG_PACKAGE_luci-app-adguardhome-tk=y$' .config; then
             echo "::error::luci-app-adguardhome-tk was dropped after make defconfig"
+            echo "===== Post-defconfig Kconfig Context (adguardhome-tk) ====="
+            grep -nB 20 -A 25 'config PACKAGE_luci-app-adguardhome-tk$' tmp/.config-package.in || true
+            echo "===== Post-defconfig .packageinfo (adguardhome-tk) ====="
+            grep -nB 2 -A 15 '^Package: luci-app-adguardhome-tk$' tmp/.packageinfo || true
+            echo "===== Post-defconfig .packageinfo (tar / luci-base / flock) ====="
+            grep -nE '^(Package|Source):.*(tar|luci-base|flock)$' tmp/.packageinfo | head -n 30 || true
+            echo "===== Check Kconfig menu/if around adguardhome-tk ====="
+            awk '/config PACKAGE_luci-app-adguardhome-tk$/{print NR": "$0; exit}' tmp/.config-package.in
             exit 1
           fi
 

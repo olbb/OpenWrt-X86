@@ -5,6 +5,7 @@ rm -rf feeds/passwall_packages/smartdns
 rm -rf feeds/luci/applications/luci-app-adguardhome
 rm -f feeds/luci.tmp/info/.packageinfo-applications_luci-app-adguardhome
 rm -rf package/feeds/luci/luci-app-adguardhome
+./scripts/feeds update -i luci
 
 echo "--------------------------------------start clone---------------------------------"
 pwd
