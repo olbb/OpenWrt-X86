@@ -94,8 +94,20 @@ fi
 # 适配 ImmortalWrt master 的 Rust 构建体系
 sed -i '/^[[:space:]]*PKG_BUILD_DEPENDS:=rust\/host$/d' "$MAKEFILE"
 sed -i 's|$(TOPDIR)/feeds/packages/lang/rust/rust-package.mk|$(INCLUDE_DIR)/rust-package.mk|' "$MAKEFILE"
-sed -i 's/ --offline//g' "$MAKEFILE"
 
+# 去掉 --offline，保留 --locked
+echo "===== Check --offline before patch ====="
+grep -n -- '--offline' "$MAKEFILE" include/rust-package.mk || echo "(none)"
+
+sed -i 's/--offline//g' "$MAKEFILE" include/rust-package.mk
+
+echo "===== Check --offline after patch ====="
+if grep -n -- '--offline' "$MAKEFILE" include/rust-package.mk; then
+  echo "ERROR: --offline still exists after patch" >&2
+  exit 1
+else
+  echo "OK: --offline removed"
+fi
 grep -nE 'DEPENDS:=|PKG_BUILD_DEPENDS:=|rust-package\.mk' "$MAKEFILE"
 
 # 克隆新版 AdGuardHome LuCI 插件（主包名为 luci-app-adguardhome-tk）
