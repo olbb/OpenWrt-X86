@@ -2,10 +2,10 @@
 rm -rf feeds/luci/applications/luci-app-ddns-go feeds/luci/applications/luci-app-passwall feeds/luci/applications/luci-app-smartdns 
 rm -rf feeds/packages/net/alist feeds/packages/net/ddns-go feeds/packages/net/smartdns
 rm -rf feeds/passwall_packages/smartdns
+rm -f feeds/passwall_packages.tmp/info/.packageinfo-*smartdns*
 rm -rf feeds/luci/applications/luci-app-adguardhome
 rm -f feeds/luci.tmp/info/.packageinfo-applications_luci-app-adguardhome
 rm -rf package/feeds/luci/luci-app-adguardhome
-./scripts/feeds update -i luci
 
 echo "--------------------------------------start clone---------------------------------"
 pwd
@@ -116,4 +116,4 @@ if [ -d "package/boot/grub2" ]; then
     # cat package/boot/grub2/Makefile
 fi
 
-#./scripts/feeds update -i
+./scripts/feeds update -i
